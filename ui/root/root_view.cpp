@@ -2,7 +2,7 @@
 #include "ui_root_view.h"
 
 #include "crypto/crypto.h"
-#include "keymanager/keymanager.h"
+#include "key_manager/key_manager.h"
 #include "storage/database_manager.h"
 
 
@@ -15,17 +15,12 @@ RootView::RootView(QWidget *parent)
     stack = new QStackedWidget(this);
     setCentralWidget(stack);
 
-    SetupView = new class SetupView(stack);
-    UnlockView = new class UnlockView(stack);
-
-    connect(SetupView, &SetupView::registerSuccess, this, &RootView::onRegistrationComplete);
-    connect(UnlockView, &UnlockView::loginSuccess, this, &RootView::onLoginSuccess);
     connect(&KeyManager::instance(), &KeyManager::keyCleared, this, &RootView::onKeyCleared);
 
-    stack->addWidget(SetupView);
-    stack->addWidget(UnlockView);
-
-    setWidget();
+    if (isHashFileExists())
+        showUnlockWidget();
+    else
+        showSetupWidget();
 }
 
 RootView::~RootView()
@@ -33,21 +28,13 @@ RootView::~RootView()
     delete ui;
 }
 
-void RootView::setWidget()
+void RootView::onSetupSuccess()
 {
-    if (isHashFileExists())
-        stack->setCurrentWidget(UnlockView);
-    else
-        stack->setCurrentWidget(SetupView);
-}
+    showUnlockWidget();
 
-void RootView::onRegistrationComplete()
-{
-    stack->removeWidget(SetupView);
-    SetupView->deleteLater();
-    SetupView = nullptr;
-
-    stack->setCurrentWidget(UnlockView);
+    stack->removeWidget(m_setup);
+    m_setup->deleteLater();
+    m_setup = nullptr;
 }
 
 void RootView::onLoginSuccess()
@@ -66,34 +53,43 @@ void RootView::onLoginSuccess()
         return;
     }
 
-    VaultView = new class VaultView(stack);
+    m_vault = new class VaultView(stack);
 
-    connect(VaultView, &VaultView::lockRequested, this, &RootView::onLockRequested);
+    connect(m_vault, &VaultView::lockRequested, this, &RootView::onLockRequested);
 
-    stack->removeWidget(UnlockView);
-    UnlockView->deleteLater();
-    UnlockView = nullptr;
+    stack->addWidget(m_vault);
+    stack->setCurrentWidget(m_vault);
 
-    stack->addWidget(VaultView);
-    stack->setCurrentWidget(VaultView);
+    stack->removeWidget(m_unlock);
+    m_unlock->deleteLater();
+    m_unlock = nullptr;
 }
 
 void RootView::onKeyCleared()
 {
-    DatabaseManager::instance().closeDatabase();
+    showUnlockWidget();
 
-    stack->removeWidget(VaultView);
-    VaultView->deleteLater();
-    VaultView = nullptr;
-
-    UnlockView = new class UnlockView(stack);
-    connect(UnlockView, &UnlockView::loginSuccess, this, &RootView::onLoginSuccess);
-
-    stack->addWidget(UnlockView);
-    stack->setCurrentWidget(UnlockView);
+    stack->removeWidget(m_vault);
+    m_vault->deleteLater();
+    m_vault = nullptr;
 }
 
 void RootView::onLockRequested()
 {
     KeyManager::instance().clearKey();
+}
+
+void RootView::showUnlockWidget()
+{
+    m_unlock = new UnlockView(stack);
+    connect(m_unlock, &UnlockView::loginSuccess, this, &RootView::onLoginSuccess);
+    stack->addWidget(m_unlock);
+    stack->setCurrentWidget(m_unlock);
+}
+void RootView::showSetupWidget()
+{
+    m_setup = new SetupView(stack);
+    connect(m_setup, &SetupView::setupSuccess, this, &RootView::onSetupSuccess);
+    stack->addWidget(m_setup);
+    stack->setCurrentWidget(m_setup);
 }

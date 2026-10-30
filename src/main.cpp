@@ -38,9 +38,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
 #endif
 
-    //TODO verify that sqlcipher is actually compiled with all necessary flags
-
-    QApplication a(argc, argv);
+    QApplication app(argc, argv);
     RootView v;
 
     v.show();
@@ -60,7 +58,7 @@ int main(int argc, char *argv[])
     }
 #endif
 
-    auto result = a.exec();
+    auto result = app.exec();
 
     return result;
 }

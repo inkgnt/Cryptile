@@ -2,13 +2,12 @@
 #include "ui_vault_view.h"
 
 #include "data_entry_widget.h"
-#include "common/data_entry_dialog.h"
-#include "common/dialog.h"
-#include "utils/theme.h"
+#include "common/theme.h"
 #include "storage/database_manager.h"
+#include "entry_editor/entry_editor_view.h"
 
 #include <QLineEdit>
-
+#include <QToolButton>
 
 namespace {
     constexpr auto idRole = Qt::UserRole;
@@ -22,7 +21,12 @@ VaultView::VaultView(QWidget *parent)
 {
     ui->setupUi(this);
 
-    ui->searchLine->addAction(QIcon(new ThemedIconEngine("search")), QLineEdit::LeadingPosition);
+    QAction* action = ui->searchLine->addAction(QIcon(new ThemedIconEngine("search")), QLineEdit::LeadingPosition);
+    for (QObject* object : action->associatedObjects()) {
+        if (QToolButton* button = qobject_cast<QToolButton*>(object))
+            button->setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
     ui->addEntryButton->setIcon(QIcon(new ThemedIconEngine("add")));
     ui->deleteEntryButton->setIcon(QIcon(new ThemedIconEngine("delete")));
     ui->lockButton->setIcon(QIcon(new ThemedIconEngine("lock")));
@@ -49,9 +53,11 @@ VaultView::~VaultView()
 
 void VaultView::onAddEntryButtonClicked()
 {
-    Dialog d (new DataForm, this);
-    if (d.exec() == QDialog::Accepted)
-        loadDataToList();
+    m_entryEditor = new class EntryEditorView(ui->stackedWidget);
+    connect(m_entryEditor, &EntryEditorView::closeRequested, this, &VaultView::onCloseRequested);
+
+    ui->stackedWidget->addWidget(m_entryEditor);
+    ui->stackedWidget->setCurrentWidget(m_entryEditor);
 }
 
 void VaultView::onDeleteEntryButtonClicked()
@@ -79,6 +85,16 @@ void VaultView::onSettingsButtonClicked()
 {
     //
 }
+
+void VaultView::onCloseRequested()
+{
+    ui->stackedWidget->setCurrentWidget(ui->pageWidget);
+
+    ui->stackedWidget->removeWidget(m_entryEditor);
+    m_entryEditor->deleteLater();
+    m_entryEditor = nullptr;
+}
+
 
 void VaultView::loadDataToList()
 {

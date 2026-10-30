@@ -2,8 +2,8 @@
 #include "ui_data_entry_widget.h"
 
 #include "crypto/crypto.h"
-#include "keymanager/keymanager.h"
-#include "utils/theme.h"
+#include "key_manager/key_manager.h"
+#include "common/theme.h"
 
 #include <QListWidget>
 #include <QMouseEvent>

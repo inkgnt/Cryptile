@@ -2,7 +2,7 @@
 #include "ui_unlock_view.h"
 
 #include "crypto/crypto.h"
-#include "keymanager/keymanager.h"
+#include "key_manager/key_manager.h"
 #include "common/widget_utils.h"
 
 #include <QMessageBox>
@@ -19,6 +19,7 @@ UnlockView::UnlockView(QWidget *parent)
     addVisibilityToggle(ui->passwordLineEdit);
 
     connect(ui->loginButton, &QPushButton::clicked, this, &UnlockView::onloginButtonClicked);
+    connect(ui->passwordLineEdit, &QLineEdit::returnPressed, this, &UnlockView::onloginButtonClicked);
 }
 
 UnlockView::~UnlockView()

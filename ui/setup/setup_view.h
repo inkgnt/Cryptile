@@ -16,10 +16,10 @@ public:
     ~SetupView();
 
 signals:
-    void registerSuccess();
+    void setupSuccess();
 
 private slots:
-    void onsubmitButtonClicked();
+    void onSubmitButtonClicked();
 
 private:
     Ui::SetupView *ui;

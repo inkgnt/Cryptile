@@ -19,18 +19,73 @@
   <property name="windowTitle">
    <string>Cryptile</string>
   </property>
+  <property name="styleSheet">
+   <string notr="true">QPushButton {
+	border: none;
+	border-radius: 15px;
+	padding: 5px;
+	min-height: 20px;
+	min-width: 50px;
+	background: rgba(150, 150, 150, 40);
+}
+
+QPushButton:hover {
+	background: rgba(150, 150, 150, 70);
+}
+
+QPushButton:pressed {
+	background: rgba(150, 150, 150, 100);
+}
+
+QPushButton:disabled {
+	background: rgba(150, 150, 150, 20);
+}
+
+QLineEdit, QPlainTextEdit {
+	border: none;
+	border-radius: 15px;
+	padding: 5px;
+	background: rgba(150, 150, 150, 30);
+}
+
+QLineEdit {
+	min-height: 20px;
+	min-width: 50px;
+}
+
+QPushButton[iconButton=&quot;true&quot;] {
+	padding: 0px;
+	min-width: 30px;
+	max-width: 30px;
+	min-height: 30px;
+	max-height: 30px;
+	background: transparent;
+	qproperty-iconSize: 20px 20px;
+}
+
+QPushButton[iconButton=&quot;true&quot;]:hover {
+	background: rgba(150, 150, 150, 50);
+}
+
+QPushButton[iconButton=&quot;true&quot;]:pressed {
+	background: rgba(150, 150, 150, 90);
+}
+
+QToolButton {
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+}
+
+QToolButton:hover {
+	background: rgba(150, 150, 150, 50);
+}
+
+QToolButton:pressed {
+	background: rgba(150, 150, 150, 90);
+}</string>
+  </property>
   <widget class="QWidget" name="centralwidget"/>
-  <widget class="QMenuBar" name="menubar">
-   <property name="geometry">
-    <rect>
-     <x>0</x>
-     <y>0</y>
-     <width>800</width>
-     <height>21</height>
-    </rect>
-   </property>
-  </widget>
-  <widget class="QStatusBar" name="statusbar"/>
  </widget>
  <resources/>
  <connections/>

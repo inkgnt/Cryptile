@@ -19,28 +19,31 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 find_package(OpenSSL CONFIG REQUIRED)
 find_package(libsodium CONFIG REQUIRED)
 find_package(sqlcipher CONFIG REQUIRED)
-find_package(libfido2 CONFIG REQUIRED)
 
 # ==========================================================
 # Sources
 # ==========================================================
 set(CORE_SOURCES
     src/crypto/crypto.cpp
-    src/keymanager/keymanager.cpp
+    src/key_manager/key_manager.cpp
+
     src/storage/database_manager.cpp
     src/storage/data_manager.cpp
 )
 
 set(UI_SOURCES
     ui/root/root_view.cpp
-    ui/vault/vault_view.cpp
     ui/setup/setup_view.cpp
     ui/unlock/unlock_view.cpp
+    ui/vault/vault_view.cpp
 
-    ui/common/data_entry_dialog.cpp
     ui/vault/data_entry_widget.cpp
+    ui/entry_editor/entry_editor_view.cpp
 
-    ui/common/dialog.cpp
+
+
+
+    ui/common/widget_utils.cpp
 )
 
 # ==========================================================
@@ -53,9 +56,6 @@ add_executable(${PROJECT_NAME}
     ${UI_SOURCES}
 
     resources/resource.qrc
-    src/utils/theme.h
-    ui/common/widget_utils.h
-    ui/common/widget_utils.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -76,7 +76,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     OpenSSL::Crypto
     libsodium::libsodium
     sqlcipher::sqlcipher
-    libfido2::libfido2
 )
 
 # ==========================================================
@@ -113,7 +112,6 @@ if (WIN32)
 
 
 elseif(UNIX)
-
     target_compile_options(${PROJECT_NAME} PRIVATE
         -fstack-protector-strong
         $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=3>

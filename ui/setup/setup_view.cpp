@@ -19,7 +19,9 @@ SetupView::SetupView(QWidget *parent)
     addVisibilityToggle(ui->passwordLineEdit);
     addVisibilityToggle(ui->confirmPasswordLineEdit);
 
-    connect(ui->submitButton, &QPushButton::clicked, this, &SetupView::onsubmitButtonClicked);
+    connect(ui->submitButton, &QPushButton::clicked, this, &SetupView::onSubmitButtonClicked);
+    connect(ui->passwordLineEdit, &QLineEdit::returnPressed, ui->confirmPasswordLineEdit, qOverload<>(&QWidget::setFocus));
+    connect(ui->confirmPasswordLineEdit, &QLineEdit::returnPressed, this, &SetupView::onSubmitButtonClicked);
 }
 
 SetupView::~SetupView()
@@ -27,7 +29,7 @@ SetupView::~SetupView()
     delete ui;
 }
 
-void SetupView::onsubmitButtonClicked()
+void SetupView::onSubmitButtonClicked()
 {
     QString password = ui->passwordLineEdit->text();
     QString confirmPassword = ui->confirmPasswordLineEdit->text();
@@ -52,5 +54,5 @@ void SetupView::onsubmitButtonClicked()
     ui->passwordLineEdit->clear();
     ui->confirmPasswordLineEdit->clear();
 
-    emit registerSuccess();
+    emit setupSuccess();
 }

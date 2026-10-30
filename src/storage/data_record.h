@@ -1,25 +1,25 @@
 #pragma once
 
-#include "utils/secure_buffer.h"
-
-#include <variant>
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <vector>
+#include <span>
 
-//TODO delete
-#include <QString>
 #include <QByteArray>
+#include <QList>
+#include <QString>
 
 /*db_id(primary key, plain) | created_at(plain) | updated_at(plain) | last_access_at(plain) |
  * | object_id(plain, random, 32 byte) | type (plain, 1 byte) | ns_salt(plain, random, 32 bytes) | s_salt(plain, random, 32 bytes) |
- * | iv + aes256gcm_Knsd(NCEK) | iv + aes256gcm_Ksd(SCEK) | iv + aes256gcm_NCEK(nonsecure data) | iv + aes256gcm_SCEK(secure data)
+ * | iv + aes256gcm_Knsd(NCEK) | iv + aes256gcm_Ksd(SCEK) | iv + aes256gcm_NCEK(nonsecret data) | iv + aes256gcm_SCEK(secret data)
  *
  * iv(nonce) - random, 12 bytes, iv is always stored in db before encrypted object
  * object_id (plain) - random, 32 bytes, generates on writing DataRecord to db
  * NCEK - random, 32 bytes, generates on writing DataRecord to db, encrypted using Knsd
  * SCEK - random, 32 bytes, generates on writing DataRecord to db, encrypted using Ksd
- * nonsecure data - json, encrypted using NCEK
- * secure data - json, encrypted using SCEK
+ * nonsecret data - json, encrypted using NCEK
+ * secret data - json, encrypted using SCEK
  *
  * Knsd =
  *  = HKDF-SHA256 (
@@ -36,177 +36,159 @@
  * output length = 32 )
  */
 
-// TODO add widget that allows user to form custom record
-// TODO add table with users tags
 
-struct DataRecord { //TODO: migrate to DataRecord_v1
+struct DataRecord {
     qint64 id;
     QString url;
     QByteArray login;
     QByteArray password;
 };
 
-enum class TlvTag : std::uint8_t {
-    //nonsecure base:
-    title = 0x00,
-    tags = 0x01,
-    favorite = 0x02,
 
-    //nonsecure credentials
-    url = 0x03,
+inline constexpr std::uint8_t secretBit = 0x80;
 
-    //nonsecure bankcard:
-    last_four_digits = 0x10,
+namespace data_record {
 
-    //nonsecure billing address & nonsecure bankcard:
-    billing_address_id = 0x11,
 
-    //secure credentials:
-    login = 0x20,
-    password = 0x21,
-    notes = 0x22,
-
-    //secure bankcard:
-    number = 0x30,
-    expiration = 0x31,
-    cvv = 0x32,
-    cardholder_name = 0x33,
-
-    //secure billing address
-    full_name = 0x40,
-    country = 0x41,
-    city = 0x42,
-    address_line1 = 0x43,
-    address_line2 = 0x44,
-    state = 0x45,
-    zip = 0x46,
-    phone = 0x47,
-
-    extended_tag = 0xFF
-};
-
-//actual db record
 enum class RecordType : std::uint8_t {
-    Credentials,
-    BankCard,
-    BillingAddress,
-    Empty
+    Credentials = 0,
+    BankCard = 1,
+    BillingAddress = 2
 };
 
-struct DbRecordNonSecure {
-    std::uint64_t db_id;
-    SecureBuffer object_id;
-    RecordType type;
+enum class TlvTag : std::uint8_t {
+    //nonsecret
+    title = 0x00,
+    favorite = 0x01,
+    url = 0x03,
+    last_four_digits = 0x10,
+    billing_address_uuid = 0x11,
 
-    std::uint64_t created_at;
-    std::uint64_t updated_at;
-    std::uint64_t last_access_at;
+    //nonsecret custom field
+    extended_nonsecret = 0x7F,
 
-    std::array<std::uint8_t, 32>  ns_salt;
+    //secret
+    login = 0x20 | secretBit,
+    password = 0x21 | secretBit,
+    notes = 0x22 | secretBit,
+    card_number = 0x30 | secretBit,
+    expiration = 0x31 | secretBit,
+    cvv = 0x32 | secretBit,
+    cardholder_name = 0x33 | secretBit,
+    full_name = 0x40 | secretBit,
+    country = 0x41 | secretBit,
+    city = 0x42 | secretBit,
+    address_line1 = 0x43 | secretBit,
+    address_line2 = 0x44 | secretBit,
+    state = 0x45 | secretBit,
+    zip = 0x46 | secretBit,
+    phone = 0x47 | secretBit,
 
-    SecureBuffer iv_ncek;
-    SecureBuffer encrypted_ncek;
-
-    SecureBuffer iv_nonsecure;
-    SecureBuffer encrypted_nonsecure;
+    //secret custom field
+    extended_secret = 0x7F | secretBit,
 };
 
-struct DbRecordSecure {
-    std::uint64_t db_id;
-
-    SecureBuffer s_salt;
-
-    SecureBuffer iv_scek;
-    SecureBuffer encrypted_scek;
-
-    SecureBuffer iv_secure;
-    SecureBuffer encrypted_secure;
-};
-
-//service structs for interface view
-namespace detail {
-
-//nonsecure
-struct NonSecureBase {
-    SecureBuffer title;
-
-    std::vector<SecureBuffer> tags;
-    bool favorite = false;
-};
-
-struct NonSecureCredentials : NonSecureBase {
-    SecureBuffer url;
-};
-
-struct NonSecureBankCard : NonSecureBase {
-    SecureBuffer last_four_digits;
-    SecureBuffer optional_billing_address_id;
-};
-
-struct NonSecureBillingAddress : NonSecureBase {
-    SecureBuffer billing_address_id;
-};
-
-//secure
-struct SecureCredentials {
-    SecureBuffer login;
-    SecureBuffer password;
-    SecureBuffer notes;
-};
-
-
-struct SecureBankCard {
-    SecureBuffer number;
-    SecureBuffer expiration;
-    SecureBuffer cvv;
-    SecureBuffer cardholder_name;
-};
-
-struct SecureBillingAddress {
-    SecureBuffer full_name;
-    SecureBuffer country;
-    SecureBuffer city;
-    SecureBuffer address_line1;
-    SecureBuffer address_line2;
-    SecureBuffer state;
-    SecureBuffer zip;
-    SecureBuffer phone;
-};
-
+constexpr bool isSecret(TlvTag tag)
+{
+    return (static_cast<std::uint8_t>(tag) & secretBit) != 0;
 }
 
-//general structs
-struct Credentials {
-    detail::NonSecureCredentials nonsecure_data;
-    detail::SecureCredentials secure_data;
+struct TlvField {
+    TlvTag tag;
+    QString value;
+    QString name;   // only for extended tags
 };
 
-struct BankCard {
-    detail::NonSecureBankCard nonsecure_data;
-    detail::SecureBankCard secure_data;
+struct RecordScheme {
+    RecordType type;
+    const char *name;
+    std::span<const TlvTag> tags;
 };
 
-struct BillingAddress {
-    detail::NonSecureBillingAddress nonsecure_data;
-    detail::SecureBillingAddress secure_data;
+
+
+inline constexpr TlvTag credentialsTags[] = {
+    TlvTag::title,
+    TlvTag::url,
+    TlvTag::login,
+    TlvTag::password,
+    TlvTag::notes,
 };
 
-using DataRecordVariant = std::variant<
-    Credentials,
-    BankCard,
-    BillingAddress,
-    std::monostate
->;
+inline constexpr TlvTag bankCardTags[] = {
+    TlvTag::title,
+    TlvTag::card_number,
+    TlvTag::expiration,
+    TlvTag::cvv,
+    TlvTag::cardholder_name,
+};
 
-//interface view
+inline constexpr TlvTag billingAddressTags[] = {
+    TlvTag::title,
+    TlvTag::full_name,
+    TlvTag::country,
+    TlvTag::city,
+    TlvTag::address_line1,
+    TlvTag::address_line2,
+    TlvTag::state,
+    TlvTag::zip,
+    TlvTag::phone,
+};
+
+
+
+constexpr inline RecordScheme schemes[] = {
+    {RecordType::Credentials,    "Credentials",     credentialsTags},
+    {RecordType::BankCard,       "Bank Card",       bankCardTags},
+    {RecordType::BillingAddress, "Billing Address", billingAddressTags},
+};
+
 struct DataRecordView {
-    std::uint64_t db_id = 0;
-    SecureBuffer object_id;
-    RecordType type = RecordType::Empty;
+    std::array<std::uint8_t, 16> uuid{};
+    RecordType type{};
 
     std::uint64_t created_at = 0;
     std::uint64_t updated_at = 0;
     std::uint64_t last_access_at = 0;
 
-    DataRecordVariant data = std::monostate();
+    QList<TlvField> nonsecret{};
+    std::optional<QList<TlvField>> secret{};
+
 };
+
+}
+
+
+namespace db_record {
+
+//db
+struct DbRecordNonSecret {
+    std::array<std::uint8_t, 16> uuid;
+    std::uint8_t type;
+
+    std::uint64_t created_at;
+    std::uint64_t updated_at;
+    std::uint64_t last_access_at;
+
+    std::array<std::uint8_t, 32> ns_salt;
+
+    std::array<std::uint8_t, 12> iv_ncek;
+    std::array<std::uint8_t, 48> encrypted_ncek;
+
+    std::array<std::uint8_t, 12> iv_nonsecret;
+    std::vector<std::uint8_t> encrypted_nonsecret;
+};
+
+struct DbRecordSecret {
+    std::array<std::uint8_t, 16> uuid;
+
+    std::array<std::uint8_t, 32> s_salt;
+
+    std::array<std::uint8_t, 12> iv_scek;
+    std::array<std::uint8_t, 48> encrypted_scek;
+
+    std::array<std::uint8_t, 12> iv_secret;
+    std::vector<std::uint8_t> encrypted_secret;
+};
+
+}

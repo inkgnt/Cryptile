@@ -1,6 +1,9 @@
 #pragma once
 
+#include "entry_editor/entry_editor_view.h"
+
 #include <QWidget>
+#include <QStackedWidget>
 
 
 namespace Ui {
@@ -24,10 +27,16 @@ private slots:
     void onImportButtonClicked();
     void onExportButtonClicked();
     void onSettingsButtonClicked();
+
+    void onCloseRequested();
+
     void applyFilter(const QString &filter);
+
 
 private:
     Ui::VaultView *ui;
+
+    EntryEditorView *m_entryEditor = nullptr;
 
     QString m_filter;
 

@@ -21,7 +21,7 @@ public:
     ~RootView();
 
 private slots:
-    void onRegistrationComplete();
+    void onSetupSuccess();
     void onLoginSuccess();
     void onKeyCleared();
     void onLockRequested();
@@ -29,10 +29,11 @@ private slots:
 private:
     Ui::RootView *ui;
 
-    QStackedWidget *stack;
-    SetupView *SetupView;
-    UnlockView *UnlockView;
-    VaultView *VaultView;
+    QStackedWidget *stack = nullptr;
+    SetupView *m_setup = nullptr;
+    UnlockView *m_unlock = nullptr;
+    VaultView *m_vault = nullptr;
 
-    void setWidget();
+    void showSetupWidget();
+    void showUnlockWidget();
 };
