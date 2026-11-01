@@ -2,7 +2,6 @@
 #include "ui_data_entry_widget.h"
 
 #include "crypto/crypto.h"
-#include "key_manager/key_manager.h"
 #include "common/theme.h"
 
 #include <QListWidget>
@@ -44,14 +43,14 @@ void DataEntryWidget::onShowButtonToggled(bool visible)
         std::vector<std::uint8_t> cipherLogin; cipherLogin.assign(record.login.begin() + 16, record.login.end());
         std::vector<std::uint8_t> cipherPass; cipherPass.assign(record.password.begin() + 16, record.password.end());
 
-        auto plainLogin = decryptAES256(cipherLogin, KeyManager::instance().getKey(), ivLogin);
-        auto plainPass = decryptAES256(cipherPass, KeyManager::instance().getKey(), ivPass);
+        //auto plainLogin = decryptAES256(cipherLogin, KeyManager::instance().getKey(), ivLogin);
+        //auto plainPass = decryptAES256(cipherPass, KeyManager::instance().getKey(), ivPass);
 
-        QString loginString = QString::fromUtf8(reinterpret_cast<const char*>(plainLogin.data()), plainLogin.size());
-        QString passString = QString::fromUtf8(reinterpret_cast<const char*>(plainPass.data()), plainPass.size());
+        //QString loginString = QString::fromUtf8(reinterpret_cast<const char*>(plainLogin.data()), plainLogin.size());
+        //QString passString = QString::fromUtf8(reinterpret_cast<const char*>(plainPass.data()), plainPass.size());
 
-        ui->loginLabel->setText(loginString);
-        ui->passwordLabel->setText(passString);
+        //ui->loginLabel->setText(loginString);
+        //ui->passwordLabel->setText(passString);
     }
     else
     {

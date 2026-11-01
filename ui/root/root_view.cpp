@@ -1,10 +1,7 @@
 #include "root_view.h"
 #include "ui_root_view.h"
 
-#include "crypto/crypto.h"
-#include "key_manager/key_manager.h"
-#include "storage/database_manager.h"
-
+#include "common/paths.h"
 
 RootView::RootView(QWidget *parent)
     : QMainWindow(parent)
@@ -13,14 +10,13 @@ RootView::RootView(QWidget *parent)
     ui->setupUi(this);
 
     stack = new QStackedWidget(this);
-    setCentralWidget(stack);
 
-    connect(&KeyManager::instance(), &KeyManager::keyCleared, this, &RootView::onKeyCleared);
-
-    if (isHashFileExists())
-        showUnlockWidget();
+    if (!QFile::exists(dataPath(DB_FILE_NAME)))
+        showSetupView();
     else
-        showSetupWidget();
+        showUnlockView();
+
+    setCentralWidget(stack);
 }
 
 RootView::~RootView()
@@ -30,29 +26,15 @@ RootView::~RootView()
 
 void RootView::onSetupSuccess()
 {
-    showUnlockWidget();
+    showUnlockView();
 
     stack->removeWidget(m_setup);
     m_setup->deleteLater();
     m_setup = nullptr;
 }
 
-void RootView::onLoginSuccess()
+void RootView::onUnlockSuccess()
 {
-    QString dbPath = QCoreApplication::applicationDirPath() + "/passDB.sqlite";
-
-    if (!DatabaseManager::instance().openDatabase(dbPath, "TODO"))
-    {
-        qWarning() << "Failed to open database!";
-        return;
-    }
-
-    if (!DatabaseManager::instance().createTables())
-    {
-        qWarning() << "Failed to create tables!";
-        return;
-    }
-
     m_vault = new class VaultView(stack);
 
     connect(m_vault, &VaultView::lockRequested, this, &RootView::onLockRequested);
@@ -65,28 +47,23 @@ void RootView::onLoginSuccess()
     m_unlock = nullptr;
 }
 
-void RootView::onKeyCleared()
+void RootView::onLockRequested()
 {
-    showUnlockWidget();
+    showUnlockView();
 
     stack->removeWidget(m_vault);
     m_vault->deleteLater();
     m_vault = nullptr;
 }
 
-void RootView::onLockRequested()
-{
-    KeyManager::instance().clearKey();
-}
-
-void RootView::showUnlockWidget()
+void RootView::showUnlockView()
 {
     m_unlock = new UnlockView(stack);
-    connect(m_unlock, &UnlockView::loginSuccess, this, &RootView::onLoginSuccess);
+    connect(m_unlock, &UnlockView::unlockSuccess, this, &RootView::onUnlockSuccess);
     stack->addWidget(m_unlock);
     stack->setCurrentWidget(m_unlock);
 }
-void RootView::showSetupWidget()
+void RootView::showSetupView()
 {
     m_setup = new SetupView(stack);
     connect(m_setup, &SetupView::setupSuccess, this, &RootView::onSetupSuccess);

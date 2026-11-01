@@ -25,10 +25,11 @@ find_package(sqlcipher CONFIG REQUIRED)
 # ==========================================================
 set(CORE_SOURCES
     src/crypto/crypto.cpp
-    src/key_manager/key_manager.cpp
+    src/crypto/kdf_params.cpp
+    src/crypto/kdf.cpp
 
     src/storage/database_manager.cpp
-    src/storage/data_manager.cpp
+
 )
 
 set(UI_SOURCES
@@ -39,9 +40,6 @@ set(UI_SOURCES
 
     ui/vault/data_entry_widget.cpp
     ui/entry_editor/entry_editor_view.cpp
-
-
-
 
     ui/common/widget_utils.cpp
 )

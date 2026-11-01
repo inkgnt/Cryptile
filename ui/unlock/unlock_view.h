@@ -16,10 +16,10 @@ public:
     ~UnlockView();
 
 signals:
-    void loginSuccess();
+    void unlockSuccess();
 
 private slots:
-    void onloginButtonClicked();
+    void onUnlockButtonClicked();
 
 private:
     Ui::UnlockView *ui;

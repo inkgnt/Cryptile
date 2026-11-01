@@ -7,7 +7,6 @@
 #include <QMainWindow>
 #include <QStackedWidget>
 
-
 namespace Ui {
     class RootView;
 }
@@ -22,8 +21,7 @@ public:
 
 private slots:
     void onSetupSuccess();
-    void onLoginSuccess();
-    void onKeyCleared();
+    void onUnlockSuccess();
     void onLockRequested();
 
 private:
@@ -34,6 +32,6 @@ private:
     UnlockView *m_unlock = nullptr;
     VaultView *m_vault = nullptr;
 
-    void showSetupWidget();
-    void showUnlockWidget();
+    void showSetupView();
+    void showUnlockView();
 };

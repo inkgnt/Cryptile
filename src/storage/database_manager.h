@@ -16,20 +16,18 @@ class DatabaseManager : public QObject
 public:
     static DatabaseManager& instance();
 
-    bool databaseFileExists(const QString &dbPath) const;
+    int createDatabase(const QString& dbPath, const std::uint8_t* pkey, std::size_t key_len);
+    int openDatabase(const QString &dbPath, const std::uint8_t* pkey, std::size_t key_len);
 
-    bool openDatabase(const QString &dbPath, const QByteArray &key);
-    void closeDatabase();
+    int closeDatabase();
 
-    //TODO delete:
-    bool createTables();
-    bool addRecord(const QString &url,
+    int createTables();
+    int addRecord(const QString &url,
                    const QByteArray &login,
                    const QByteArray &encryptedPassword);
 
-    bool deleteRecord(int id);
+    int deleteRecord(int id);
     QList<DataRecord> getAllRecords() const;
-    //
 
 
 private:

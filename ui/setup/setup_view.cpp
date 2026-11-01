@@ -1,8 +1,11 @@
 #include "setup_view.h"
 #include "ui_setup_view.h"
 
-#include "crypto/crypto.h"
+#include "common/paths.h"
+#include "crypto/kdf_params.h"
+#include "crypto/kdf.h"
 #include "common/widget_utils.h"
+#include "storage/database_manager.h"
 
 #include <QMessageBox>
 
@@ -46,10 +49,46 @@ void SetupView::onSubmitButtonClicked()
         return;
     }
 
-    auto salt = generateSalt();
-    auto hash = generatePBKDF2Hash(password, salt);
+    KdfParams params;
+    if(!newKdfParams(params))
+    {
+        QMessageBox::warning(this, "Error", "Can't create KDF parameters!");
+        return;
+    }
 
-    saveHashAndSaltToFile(salt, hash);
+    if(!saveKdfParams(dataPath(KDF_FILE_NAME), params))
+    {
+        QMessageBox::warning(this, "Error", "Can't save KDF parameters to file!");
+        return;
+    }
+
+    std::uint8_t* key = new std::uint8_t[DB_KEY_SIZE];
+
+    if(!deriveKey(password, params, key, DB_KEY_SIZE))
+    {
+        QMessageBox::warning(this, "Error", "Can't derive key!");
+        delete[] key;
+        return;
+    }
+
+    int rc = DatabaseManager::instance().createDatabase(dataPath(DB_FILE_NAME), key, DB_KEY_SIZE);
+    delete[] key;
+
+    if (rc == SQLITE_MISUSE)
+    {
+        QMessageBox::critical(this, "Error", "Database already exists!");
+        return;
+    }
+    else if (rc == SQLITE_CANTOPEN)
+    {
+        QMessageBox::critical(this, "Error", "Can't create the database file!");
+        return;
+    }
+    else if (rc != SQLITE_OK)
+    {
+        QMessageBox::critical(this, "Error", "Can't create database: " + QString::fromUtf8(sqlite3_errstr(rc)));
+        return;
+    }
 
     ui->passwordLineEdit->clear();
     ui->confirmPasswordLineEdit->clear();

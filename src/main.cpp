@@ -39,8 +39,9 @@ int main(int argc, char *argv[])
 #endif
 
     QApplication app(argc, argv);
-    RootView v;
+    app.setApplicationName("Cryptile");
 
+    RootView v;
     v.show();
 
 #ifdef _WIN32
