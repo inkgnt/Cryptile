@@ -1,17 +1,26 @@
 #pragma once
 
-#include <QString>
-#include <QFile>
 
-#define CRYPTILE_SUCCESS 0
+#include <cstdint>
+#include <cstddef>
 
-int encrypt(std::uint8_t* in, std::size_t in_len,
-            std::uint8_t* out, std::size_t out_len,
-            std::uint8_t* pkey, std::size_t key_size,
-            std::uint8_t* piv, std::size_t iv_size);
 
-int decrypt(std::uint8_t* in, std::size_t in_len,
-            std::uint8_t* out, std::size_t out_len,
-            std::uint8_t* pkey, std::size_t key_size,
-            std::uint8_t* piv, std::size_t iv_size);
+#define CRYPTO_OK 0
+#define CRYPTO_MISUSE 1
+#define CRYPTO_ERROR 2
+#define CRYPTO_AUTH 3
 
+namespace cryptile_aes {
+
+int encrypt(const std::uint8_t* key, std::size_t key_len,
+            const std::uint8_t* aad, std::size_t aad_len,
+            const std::uint8_t* in, std::size_t in_len,
+            std::uint8_t* out, std::size_t& out_len);
+
+
+int decrypt(const std::uint8_t* key, std::size_t key_len,
+            const std::uint8_t* aad, std::size_t aad_len,
+            const std::uint8_t* in, std::size_t in_len,
+            std::uint8_t* out, std::size_t& out_len);
+
+}
