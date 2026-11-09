@@ -4,8 +4,9 @@
 #include <QStandardPaths>
 #include <QString>
 
-inline const char KDF_FILE_NAME[] = "kdf_params.bin";
+inline const char KDF_FILE_NAME[] = "cryptile_kdf_params.bin";
 inline const char DB_FILE_NAME[]  = "cryptile_db.sqlite";
+inline const char SETTINGS_FILE_NAME[] = "cryptile_settings.json";
 
 inline QString dataPath(const char* fileName)
 {
