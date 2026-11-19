@@ -10,6 +10,8 @@
         <file alias="show">icons/light/visibility_30dp_FFFFFF_FILL0_wght400_GRAD0_opsz24.svg</file>
         <file alias="hide">icons/light/visibility_off_30dp_FFFFFF_FILL0_wght400_GRAD0_opsz24.svg</file>
         <file alias="arrow_back">icons/light/arrow_back_30dp_FFFFFF_FILL0_wght400_GRAD0_opsz24.svg</file>
+        <file alias="star">icons/light/star_30dp_FFFFFF_FILL0_wght400_GRAD0_opsz24.svg</file>
+        <file alias="star_filled">icons/light/star_30dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg</file>
     </qresource>
     <qresource prefix="/icons/dark">
         <file alias="add">icons/dark/add_30dp_000000_FILL0_wght400_GRAD0_opsz24.svg</file>
@@ -22,5 +24,7 @@
         <file alias="show">icons/dark/visibility_30dp_000000_FILL0_wght400_GRAD0_opsz24.svg</file>
         <file alias="hide">icons/dark/visibility_off_30dp_000000_FILL0_wght400_GRAD0_opsz24.svg</file>
         <file alias="arrow_back">icons/dark/arrow_back_30dp_000000_FILL0_wght400_GRAD0_opsz24.svg</file>
+        <file alias="star">icons/dark/star_30dp_000000_FILL0_wght400_GRAD0_opsz24.svg</file>
+        <file alias="star_filled">icons/dark/star_30dp_000000_FILL1_wght400_GRAD0_opsz24.svg</file>
     </qresource>
 </RCC>
