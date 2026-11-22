@@ -1,5 +1,8 @@
 #pragma once
 
+
+#include "storage/vault.h"
+
 #include <QWidget>
 
 
@@ -12,7 +15,7 @@ class UnlockView : public QWidget
     Q_OBJECT
 
 public:
-    explicit UnlockView(QWidget *parent = nullptr);
+    explicit UnlockView(Vault* const p_vault, QWidget *parent = nullptr);
     ~UnlockView();
 
 signals:
@@ -23,4 +26,5 @@ private slots:
 
 private:
     Ui::UnlockView *ui;
+    Vault* const m_pvault;
 };

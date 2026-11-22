@@ -1,19 +1,19 @@
 #include "unlock_view.h"
-#include "common/paths.h"
 #include "ui_unlock_view.h"
 
-#include "crypto/kdf_params.h"
-#include "crypto/kdf.h"
 #include "common/widget_utils.h"
-#include "storage/database_manager.h"
 
 #include <QMessageBox>
 
 
-UnlockView::UnlockView(QWidget *parent)
+UnlockView::UnlockView(Vault* const p_vault, QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::UnlockView)
+    , m_pvault(p_vault)
 {
+    if (!m_pvault)
+        qFatal("UnlockView: vault is null");
+
     ui->setupUi(this);
 
     ui->passwordLineEdit->setEchoMode(QLineEdit::Password);
@@ -38,36 +38,27 @@ void UnlockView::onUnlockButtonClicked()
         return;
     }
 
-    KdfParams params;
-    if (!loadKdfParams(dataPath(KDF_FILE_NAME), params))
-    {
-        QMessageBox::critical(this, "Error", "Can't read file with KDF parameters!");
-        return;
-    }
-
-    auto key = new std::uint8_t[DB_KEY_SIZE];
-
-    if (!deriveKey(password, params, key, DB_KEY_SIZE)) {
-        QMessageBox::critical(this, "Error", "Can't derive key!");
-        delete[] key;
-        return;
-    }
-
-    int rc = DatabaseManager::instance().openDatabase(dataPath(DB_FILE_NAME), key, DB_KEY_SIZE);
-    delete[] key;
-
+    int rc = m_pvault->unlock(password);
     ui->passwordLineEdit->clear();
 
-    if (rc == SQLITE_NOTADB)
-    {
-        QMessageBox::warning(this, "Error", "Password is wrong!");
-        return;
+    switch (rc) {
+    case VAULT_OK:
+        emit unlockSuccess();
+        break;
+    case VAULT_WRONG_KEY:
+        QMessageBox::warning(this, "Error", "Wrong password!");
+        break;
+    case VAULT_IO:
+        QMessageBox::critical(this, "Error", "Can't read the vault files!");
+        break;
+    case VAULT_CRYPTO:
+        QMessageBox::critical(this, "Error", "Can't derive the key! Not enough memory?");
+        break;
+    case VAULT_DB:
+        QMessageBox::critical(this, "Error", "Can't open the database!");
+        break;
+    default:
+        QMessageBox::critical(this, "Error", QString("Unexpected error (code %1)!").arg(rc));
+        break;
     }
-    else if (rc != SQLITE_OK)
-    {
-        QMessageBox::critical(this, "Error", "Can't open the database: " + QString::fromUtf8(sqlite3_errstr(rc)));
-        return;
-    }
-
-    emit unlockSuccess();
 }
