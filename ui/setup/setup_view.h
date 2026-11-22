@@ -1,5 +1,8 @@
 #pragma once
 
+
+#include "storage/vault.h"
+
 #include <QWidget>
 
 
@@ -12,7 +15,7 @@ class SetupView : public QWidget
     Q_OBJECT
 
 public:
-    explicit SetupView(QWidget *parent = nullptr);
+    explicit SetupView(Vault* const p_vault, QWidget *parent = nullptr);
     ~SetupView();
 
 signals:
@@ -23,4 +26,5 @@ private slots:
 
 private:
     Ui::SetupView *ui;
+    Vault* const m_pvault;
 };
