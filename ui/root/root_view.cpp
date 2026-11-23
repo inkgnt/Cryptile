@@ -1,7 +1,9 @@
 #include "root_view.h"
 #include "ui_root_view.h"
 
-#include "common/paths.h"
+namespace {
+    constexpr int LOCK_TIMEOUT_MS = 300 * 1000;
+}
 
 RootView::RootView(QWidget *parent)
     : QMainWindow(parent)
@@ -9,64 +11,100 @@ RootView::RootView(QWidget *parent)
 {
     ui->setupUi(this);
 
-    stack = new QStackedWidget(this);
+    m_stacked_widget = new QStackedWidget(this);
 
-    if (!QFile::exists(dataPath(DB_FILE_NAME)))
-        showSetupView();
-    else
+    m_timer.setSingleShot(true);
+    m_timer.setInterval(LOCK_TIMEOUT_MS);
+    connect(&m_timer, &QTimer::timeout, this, &RootView::onLockRequested);
+    qApp->installEventFilter(this);
+
+    if (m_vault.isDbExists())
         showUnlockView();
+    else
+        showSetupView();
 
-    setCentralWidget(stack);
+    setCentralWidget(m_stacked_widget);
 }
 
 RootView::~RootView()
 {
+    qApp->removeEventFilter(this);
     delete ui;
+}
+
+bool RootView::eventFilter(QObject *watched, QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::KeyPress:
+    case QEvent::MouseButtonPress:
+    case QEvent::Wheel:
+        if (m_timer.isActive())
+            m_timer.start();
+        break;
+    default:
+        break;
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void RootView::onSetupSuccess()
 {
     showUnlockView();
 
-    stack->removeWidget(m_setup);
-    m_setup->deleteLater();
-    m_setup = nullptr;
+    m_stacked_widget->removeWidget(m_setup_view);
+    m_setup_view->deleteLater();
+    m_setup_view = nullptr;
 }
 
 void RootView::onUnlockSuccess()
 {
-    m_vault = new class VaultView(stack);
+    showVaultView();
+    m_timer.start();
 
-    connect(m_vault, &VaultView::lockRequested, this, &RootView::onLockRequested);
-
-    stack->addWidget(m_vault);
-    stack->setCurrentWidget(m_vault);
-
-    stack->removeWidget(m_unlock);
-    m_unlock->deleteLater();
-    m_unlock = nullptr;
+    m_stacked_widget->removeWidget(m_unlock_view);
+    m_unlock_view->deleteLater();
+    m_unlock_view = nullptr;
 }
 
 void RootView::onLockRequested()
 {
+    if (!m_vault_view)
+        return;
+
+    m_timer.stop();
+    m_vault.close();
+
+    if (QWidget* popup = QApplication::activePopupWidget())
+        popup->close();
+    if (QWidget* dialog = QApplication::activeModalWidget())
+        dialog->close();
+
     showUnlockView();
 
-    stack->removeWidget(m_vault);
-    m_vault->deleteLater();
-    m_vault = nullptr;
+    m_stacked_widget->removeWidget(m_vault_view);
+    m_vault_view->deleteLater();
+    m_vault_view = nullptr;
 }
 
 void RootView::showUnlockView()
 {
-    m_unlock = new UnlockView(stack);
-    connect(m_unlock, &UnlockView::unlockSuccess, this, &RootView::onUnlockSuccess);
-    stack->addWidget(m_unlock);
-    stack->setCurrentWidget(m_unlock);
+    m_unlock_view = new UnlockView(&m_vault, m_stacked_widget);
+    connect(m_unlock_view, &UnlockView::unlockSuccess, this, &RootView::onUnlockSuccess);
+    m_stacked_widget->addWidget(m_unlock_view);
+    m_stacked_widget->setCurrentWidget(m_unlock_view);
 }
 void RootView::showSetupView()
 {
-    m_setup = new SetupView(stack);
-    connect(m_setup, &SetupView::setupSuccess, this, &RootView::onSetupSuccess);
-    stack->addWidget(m_setup);
-    stack->setCurrentWidget(m_setup);
+    m_setup_view = new SetupView(&m_vault, m_stacked_widget);
+    connect(m_setup_view, &SetupView::setupSuccess, this, &RootView::onSetupSuccess);
+    m_stacked_widget->addWidget(m_setup_view);
+    m_stacked_widget->setCurrentWidget(m_setup_view);
+}
+
+void RootView::showVaultView()
+{
+    m_vault_view = new VaultView(&m_vault, m_stacked_widget);
+    connect(m_vault_view, &VaultView::lockRequested, this, &RootView::onLockRequested);
+    m_stacked_widget->addWidget(m_vault_view);
+    m_stacked_widget->setCurrentWidget(m_vault_view);
 }
