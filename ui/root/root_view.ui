@@ -23,7 +23,7 @@
    <string notr="true">QPushButton {
 	border: none;
 	border-radius: 15px;
-	padding: 5px;
+	padding: 5px 20px;
 	min-height: 20px;
 	min-width: 50px;
 	background: rgba(150, 150, 150, 40);
