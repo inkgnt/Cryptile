@@ -1,6 +1,7 @@
 #pragma once
 
 #include "entry_editor/entry_editor_view.h"
+#include "storage/vault.h"
 
 #include <QWidget>
 #include <QStackedWidget>
@@ -15,7 +16,7 @@ class VaultView : public QWidget
     Q_OBJECT
 
 public:
-    explicit VaultView(QWidget *parent = nullptr);
+    explicit VaultView(Vault* const p_vault, QWidget *parent = nullptr);
     ~VaultView();
 
 signals:
@@ -28,17 +29,22 @@ private slots:
     void onExportButtonClicked();
     void onSettingsButtonClicked();
 
-    void onCloseRequested();
+    void onEntryEditorCloseRequested();
+    void onEntryEditorCreateRequested(cryptile_tag::RecordType type,
+                                      std::vector<std::uint8_t> nonsecret, std::vector<std::uint8_t> secret);
+
+    void onEntryEditorUpdateRequested(std::array<std::uint8_t, UUID_SIZE> uuid, cryptile_tag::RecordType type,
+                                      std::vector<std::uint8_t> nonsecret, std::vector<std::uint8_t> secret);
+
+    void onFavoriteChangeRequested(std::array<std::uint8_t, UUID_SIZE> uuid, bool favorite);
 
     void applyFilter(const QString &filter);
-
 
 private:
     Ui::VaultView *ui;
 
     EntryEditorView *m_entryEditor = nullptr;
-
-    QString m_filter;
+    Vault* const m_pvault;
 
     void loadDataToList();
 };
