@@ -2,129 +2,171 @@
 #include "ui_entry_editor_view.h"
 
 #include "common/theme.h"
+#include "storage/record_fields.h"
+#include "storage/tlv.h"
 
-#include <QLabel>
-#include <QLineEdit>
-#include <QPlainTextEdit>
-#include <QVBoxLayout>
-
-namespace {
-
-QString tagTitle(data_record::TlvTag tag)
-{
-    using data_record::TlvTag;
-
-    switch (tag) {
-        case TlvTag::title:                return "Title";
-        case TlvTag::favorite:             return "Favorite";
-        case TlvTag::url:                  return "URL";
-        case TlvTag::last_four_digits:     return "Last four digits";
-        case TlvTag::billing_address_uuid: return {};
-        case TlvTag::login:                return "Login";
-        case TlvTag::password:             return "Password";
-        case TlvTag::notes:                return "Notes";
-        case TlvTag::card_number:          return "Card number";
-        case TlvTag::expiration:           return "Expiration date";
-        case TlvTag::cvv:                  return "CVV";
-        case TlvTag::cardholder_name:      return "Cardholder name";
-        case TlvTag::full_name:            return "Full name";
-        case TlvTag::country:              return "Country";
-        case TlvTag::city:                 return "City";
-        case TlvTag::address_line1:        return "Address line 1";
-        case TlvTag::address_line2:        return "Address line 2";
-        case TlvTag::state:                return "State";
-        case TlvTag::zip:                  return "ZIP code";
-        case TlvTag::phone:                return "Phone";
-        case TlvTag::extended_nonsecret:
-        case TlvTag::extended_secret:      return {};
-    }
-    return {};
-}
-
-QWidget *createEditor(data_record::TlvTag tag, QWidget *parent)
-{
-    using data_record::TlvTag;
-
-    switch (tag) {
-        case TlvTag::notes: {
-            auto *edit = new QPlainTextEdit(parent);
-            edit->setTabChangesFocus(true);
-            edit->setFixedHeight(150);
-            return edit;
-        }
-        case TlvTag::password:
-        case TlvTag::cvv: {
-            auto *edit = new QLineEdit(parent);
-            edit->setEchoMode(QLineEdit::Password);
-            return edit;
-        }
-        case TlvTag::card_number:
-    default:
-        return new QLineEdit(parent);
-    }
-}
-
-}
-
+#include <utility>
 
 EntryEditorView::EntryEditorView(QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::EntryEditorView)
 {
-    using namespace::data_record;
+    using namespace cryptile_tag;
 
-    ui->setupUi(this);
-
-    ui->backButton->setIcon(QIcon(new ThemedIconEngine("arrow_back")));
-    connect(ui->backButton, &QPushButton::clicked, this, &EntryEditorView::closeRequested);
-
+    init();
 
     for (const auto& scheme : schemes) {
         ui->comboBox->addItem(scheme.name);
     }
 
     connect(ui->comboBox, &QComboBox::currentIndexChanged, this, &EntryEditorView::comboIndexChanged);
+    connect(ui->okButton, &QPushButton::clicked, this, [this](){
+        std::vector<std::uint8_t> nonsecret;
+        std::vector<std::uint8_t> secret;
+        int rc = encodeFields(nonsecret, secret);
+
+        if (rc != TLV_OK) {
+            showMessage(this, QMessageBox::Critical, QString("Can't create entry! Error code: %1").arg(rc));
+            return;
+        }
+
+        const auto type = cryptile_tag::schemes[ui->comboBox->currentIndex()].type;
+        emit entryEditorCreateRequested(type, std::move(nonsecret), std::move(secret));
+    });
 
     comboIndexChanged(0);
 }
 
+
+EntryEditorView::EntryEditorView(const std::array<std::uint8_t, UUID_SIZE>& uuid,
+                                 const cryptile_record::RecordMeta& meta, const std::vector<std::uint8_t>& secret,
+                                 QWidget *parent)
+    : QWidget(parent)
+    , ui(new Ui::EntryEditorView)
+{
+    init();
+    setFixedType(meta.type);
+
+    if (!loadFields(meta, secret, false)) {
+        ui->okButton->hide();
+        ui->addCustomFieldButton->hide();
+        return;
+    }
+
+
+    connect(ui->okButton, &QPushButton::clicked, this, [this, uuid, type = meta.type](){
+        std::vector<std::uint8_t> nonsecret;
+        std::vector<std::uint8_t> secret;
+        int rc = encodeFields(nonsecret, secret);
+
+        if (rc != TLV_OK) {
+            showMessage(this, QMessageBox::Critical, QString("Can't update entry! Error code: %1").arg(rc));
+            return;
+        }
+
+        emit entryEditorUpdateRequested(uuid, type, std::move(nonsecret), std::move(secret));
+    });
+}
+
+int EntryEditorView::encodeFields(std::vector<std::uint8_t>& nonsecret, std::vector<std::uint8_t>& secret) {
+
+    std::vector<cryptile_record::Field> fields;
+    fields.reserve(m_editorRows.size());
+    for (auto& editorRow : m_editorRows)
+        fields.push_back({editorRow.tag, editorValue(editorRow.editor)});
+
+
+    return cryptile_record::encodeFields(fields, nonsecret, secret);
+}
+
+EntryEditorView::EntryEditorView(const cryptile_record::RecordMeta& meta, const std::vector<std::uint8_t>& secret,
+                                 QWidget *parent)
+    : QWidget(parent)
+    , ui(new Ui::EntryEditorView)
+{
+    init();
+    setFixedType(meta.type);
+
+    ui->okButton->hide();
+    ui->addCustomFieldButton->hide();
+
+    loadFields(meta, secret, true);
+}
+
+
 EntryEditorView::~EntryEditorView()
 {
+    clear();
     delete ui;
+}
+
+
+void EntryEditorView::init()
+{
+    ui->setupUi(this);
+
+    ui->backButton->setIcon(QIcon(new ThemedIconEngine("arrow_back")));
+    connect(ui->backButton, &QPushButton::clicked, this, &EntryEditorView::entryEditorCloseRequested);
+}
+
+void EntryEditorView::setFixedType(cryptile_tag::RecordType type)
+{
+    if (const cryptile_tag::RecordScheme* scheme = cryptile_tag::findScheme(type))
+        ui->comboBox->addItem(scheme->name);
+    ui->comboBox->setDisabled(true);
+}
+
+bool EntryEditorView::loadFields(const cryptile_record::RecordMeta& meta, const std::vector<std::uint8_t>& secret,
+                                 bool readOnly) {
+
+    std::vector<cryptile_record::Field> fields;
+    int rc = cryptile_record::decodeFields(meta.nonsecret, fields);
+
+    if (rc != TLV_OK) {
+        showMessage(this, QMessageBox::Critical, QString("Can't decode nonsecret fields of the entry! Error: %1").arg(rc));
+        return false;
+    }
+
+    std::vector<cryptile_record::Field> secret_fields;
+
+    rc = cryptile_record::decodeFields(secret, secret_fields);
+
+    if (rc != TLV_OK) {
+        showMessage(this, QMessageBox::Critical, QString("Can't decode secret fields of the entry! Error: %1").arg(rc));
+        return false;
+    }
+
+    fields.insert(fields.end(), secret_fields.begin(), secret_fields.end());
+
+    for (const auto& field : fields) {
+        const auto editorRow = createEditorRow(field, ui->scrollAreaWidgetContents);
+        ui->verticalLayout->insertWidget(ui->verticalLayout->count() - 1, editorRow.row);
+        setEditorValue(editorRow.editor, field.value);
+        setEditorReadOnly(editorRow.editor, readOnly);
+        m_editorRows.append(editorRow);
+    }
+
+    return true;
 }
 
 
 void EntryEditorView::comboIndexChanged(int index)
 {
-    clearFields();
+    if (index < 0 || index > SCHEMES_MAX_INDEX)
+        return;
 
-    for (data_record::TlvTag tag : data_record::schemes[index].tags)
-        addField(tag);
+    clear();
+
+    for (cryptile_tag::TlvTag tag : cryptile_tag::schemes[index].tags) {
+        const auto editorRow = createEditorRow(tag, ui->scrollAreaWidgetContents);
+        ui->verticalLayout->insertWidget(ui->verticalLayout->count() - 1, editorRow.row);
+        m_editorRows.append(editorRow);
+    }
 }
 
-void EntryEditorView::onAccepted()
+void EntryEditorView::clear()
 {
-
-}
-
-void EntryEditorView::addField(data_record::TlvTag tag)
-{
-    auto *row = new QWidget(ui->scrollAreaWidgetContents);
-    auto *layout = new QVBoxLayout(row);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(new QLabel(tagTitle(tag), row));
-
-    QWidget *editor = createEditor(tag, row);
-
-    layout->addWidget(editor);
-
-    ui->verticalLayout->insertWidget(ui->verticalLayout->count() - 1, row);
-    m_fields.append({tag, row, editor});
-}
-
-void EntryEditorView::clearFields()
-{
-    for (Field& field : m_fields)
-        delete field.row;
-    m_fields.clear();
+    for (auto& editorRow : m_editorRows)
+        editorRow.row->deleteLater();
+    m_editorRows.clear();
 }
