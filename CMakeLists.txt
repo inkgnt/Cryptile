@@ -17,7 +17,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 find_package(OpenSSL CONFIG REQUIRED)
-find_package(libsodium CONFIG REQUIRED)
 find_package(sqlcipher CONFIG REQUIRED)
 
 # ==========================================================
@@ -25,11 +24,12 @@ find_package(sqlcipher CONFIG REQUIRED)
 # ==========================================================
 set(CORE_SOURCES
     src/crypto/crypto.cpp
-    src/crypto/kdf_params.cpp
+    src/storage/database_crud.cpp
+
     src/crypto/kdf.cpp
-
-    src/storage/database_manager.cpp
-
+    src/crypto/kdf_params.cpp
+    src/storage/tlv.cpp
+    src/storage/vault.cpp
 )
 
 set(UI_SOURCES
@@ -37,10 +37,8 @@ set(UI_SOURCES
     ui/setup/setup_view.cpp
     ui/unlock/unlock_view.cpp
     ui/vault/vault_view.cpp
-
-    ui/vault/data_entry_widget.cpp
+    ui/vault/entry_widget.cpp
     ui/entry_editor/entry_editor_view.cpp
-
     ui/common/widget_utils.cpp
 )
 
@@ -54,6 +52,11 @@ add_executable(${PROJECT_NAME}
     ${UI_SOURCES}
 
     resources/resource.qrc
+    src/storage/record_fields.cpp
+    src/storage/record_fields.h
+    src/common/settings.h src/common/settings.cpp
+    ui/vault/entry_widget.ui
+    src/storage/record.h
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -72,7 +75,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Widgets
 
     OpenSSL::Crypto
-    libsodium::libsodium
     sqlcipher::sqlcipher
 )
 
