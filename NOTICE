@@ -19,17 +19,9 @@ https://sqlite.org/copyright.html
 Licensed under the Apache License 2.0
 https://www.openssl.org/source/license.html
 
-5. libsodium
-Licensed under the ISC License
-https://libsodium.org/
-
-6. OpenSC
-Licensed under the GNU Lesser General Public License (LGPL-2.1-or-later)
-https://github.com/OpenSC/OpenSC
-
-7. vcpkg
+5. Conan
 Licensed under the MIT License
-https://github.com/microsoft/vcpkg
+https://github.com/conan-io/conan/blob/develop2/LICENSE.md
 
 General notice
 

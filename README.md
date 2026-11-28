@@ -28,7 +28,7 @@ TODO
 ## License
 
 This project is licensed under the Apache License, Version 2.0.  
-See the [LICENSE](./LICENSE.txt) file for details.
+See the [LICENSE](./LICENSE) file for details.
 
 You may obtain a copy of the license at:
 http://www.apache.org/licenses/LICENSE-2.0
@@ -39,4 +39,4 @@ Copyright (c) 2026 The Cryptile contributors.
 
 This project includes third-party software components, each subject to its own license terms.
 
-Full copyright and licensing information is provided in the [NOTICE](./NOTICE.txt) file.
+Full copyright and licensing information is provided in the [NOTICE](./NOTICE) file.
