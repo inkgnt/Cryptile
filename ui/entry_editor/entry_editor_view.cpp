@@ -139,7 +139,7 @@ bool EntryEditorView::loadFields(const cryptile_record::RecordMeta& meta, const 
     fields.insert(fields.end(), secret_fields.begin(), secret_fields.end());
 
     for (const auto& field : fields) {
-        const auto editorRow = createEditorRow(field, ui->scrollAreaWidgetContents);
+        const auto editorRow = createEditorRow(field.tag, ui->scrollAreaWidgetContents);
         ui->verticalLayout->insertWidget(ui->verticalLayout->count() - 1, editorRow.row);
         setEditorValue(editorRow.editor, field.value);
         setEditorReadOnly(editorRow.editor, readOnly);
@@ -152,7 +152,7 @@ bool EntryEditorView::loadFields(const cryptile_record::RecordMeta& meta, const 
 
 void EntryEditorView::comboIndexChanged(int index)
 {
-    if (index < 0 || index > static_cast<int>(cryptile_tag::SCHEMES_COUNT))
+    if (index < 0 || index >= static_cast<int>(cryptile_tag::SCHEMES_COUNT))
         return;
 
     clear();

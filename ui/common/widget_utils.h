@@ -1,6 +1,5 @@
 #pragma once
 
-#include "storage/record_fields.h"
 #include "storage/tags.h"
 #include <QLineEdit>
 #include <QMessageBox>
@@ -14,7 +13,6 @@ struct EditorRow {
 };
 
 EditorRow createEditorRow(cryptile_tag::TlvTag tag, QWidget* parent);
-EditorRow createEditorRow(cryptile_record::Field field, QWidget* parent);
 
 QWidget* createEditor(cryptile_tag::TlvTag tag, QWidget* parent);
 

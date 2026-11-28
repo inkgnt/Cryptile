@@ -59,19 +59,6 @@ EditorRow createEditorRow(cryptile_tag::TlvTag tag, QWidget* parent)
     return {tag, row, editor};
 }
 
-EditorRow createEditorRow(cryptile_record::Field field, QWidget* parent)
-{
-    auto* row = new QWidget(parent);
-    auto* layout = new QVBoxLayout(row);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(new QLabel(cryptile_tag::tagTitle(field.tag), row));
-
-    QWidget* editor = createEditor(field.tag, row);
-    setEditorValue(editor, field.value);
-    layout->addWidget(editor);
-    return {field.tag, row, editor};
-}
-
 
 QByteArray editorValue(const QWidget* editor)
 {
