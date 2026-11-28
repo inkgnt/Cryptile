@@ -23,13 +23,16 @@ find_package(sqlcipher CONFIG REQUIRED)
 # Sources
 # ==========================================================
 set(CORE_SOURCES
-    src/crypto/crypto.cpp
-    src/storage/database_crud.cpp
+    src/common/settings.cpp
 
-    src/crypto/kdf.cpp
-    src/crypto/kdf_params.cpp
+    src/storage/database_crud.cpp
     src/storage/tlv.cpp
     src/storage/vault.cpp
+    src/storage/record_fields.cpp
+
+    src/crypto/crypto.cpp
+    src/crypto/kdf.cpp
+    src/crypto/kdf_params.cpp
 )
 
 set(UI_SOURCES
@@ -52,11 +55,6 @@ add_executable(${PROJECT_NAME}
     ${UI_SOURCES}
 
     resources/resource.qrc
-    src/storage/record_fields.cpp
-    src/storage/record_fields.h
-    src/common/settings.h src/common/settings.cpp
-    ui/vault/entry_widget.ui
-    src/storage/record.h
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
@@ -95,7 +93,6 @@ if (WIN32)
     )
 
     target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX)
-
 
     if(MSVC)
         target_compile_options(${PROJECT_NAME} PRIVATE
