@@ -1,5 +1,4 @@
 #include "vault_view.h"
-#include "storage/tlv.h"
 #include "ui_vault_view.h"
 
 #include "entry_widget.h"
@@ -9,7 +8,7 @@
 #include <QLineEdit>
 #include <QToolButton>
 #include <QMessageBox>
-
+#include <QPersistentModelIndex>
 
 namespace {
     constexpr auto uuidRole = Qt::UserRole;
@@ -58,8 +57,10 @@ VaultView::VaultView(Vault* const p_vault, QWidget *parent)
 
         int rc = m_pvault->openRecord(uuid, meta, secret);
 
-        if (rc != TLV_OK)
+        if (rc != VAULT_OK) {
             showMessage(this, QMessageBox::Critical, QString("Can't open this record! Error code: %1").arg(rc));
+            return;
+        }
 
         m_entryEditor = new class EntryEditorView(meta, secret, this);
         connect(m_entryEditor, &EntryEditorView::entryEditorCloseRequested, this, &VaultView::onEntryEditorCloseRequested);
@@ -86,32 +87,6 @@ void VaultView::onAddEntryButtonClicked()
     ui->stackedWidget->addWidget(m_entryEditor);
     ui->stackedWidget->setCurrentWidget(m_entryEditor);
 }
-/*
-void VaultView::onDeleteEntryButtonClicked()
-{
-    QListWidgetItem *selectedItem = ui->listWidget->currentItem();
-    if (!selectedItem || !selectedItem->isSelected())
-        return;
-
-    const QVariant data = selectedItem->data(uuidRole);
-    if (data.metaType() != QMetaType::fromType<std::array<std::uint8_t, UUID_SIZE>>())
-        return;
-
-    const QString text = selectedItem->data(nonSensitiveDataRole).toString();
-    if (QMessageBox::question(this, "Delete entry", QString("Delete this entry?\n\n%1").arg(text)) != QMessageBox::Yes)
-        return;
-
-    const std::array<std::uint8_t, UUID_SIZE> uuid = data.value<std::array<std::uint8_t, UUID_SIZE>>();
-    int rc = m_pvault->deleteRecord(uuid);
-
-    if (rc != VAULT_OK && rc != VAULT_NOTFOUND) {
-        QMessageBox::critical(this, "Error", QString("Can't delete the entry (code %1)!").arg(rc));
-        return;
-    }
-
-    delete selectedItem;
-}*/
-
 
 void VaultView::onDeleteEntryButtonClicked()
 {
@@ -131,7 +106,9 @@ void VaultView::onDeleteEntryButtonClicked()
                                 QMessageBox::Yes | QMessageBox::No, this);
     box->setAttribute(Qt::WA_DeleteOnClose);
 
-    connect(box, &QMessageBox::finished, this, [this, box, uuid] {
+    const QPersistentModelIndex itemIndex(ui->listWidget->model()->index(ui->listWidget->row(selectedItem), 0));
+
+    connect(box, &QMessageBox::finished, this, [this, box, uuid, itemIndex] {
         if (box->clickedButton() != box->button(QMessageBox::Yes))
             return;
 
@@ -141,7 +118,10 @@ void VaultView::onDeleteEntryButtonClicked()
             return;
         }
 
-        loadDataToList();
+        if (itemIndex.isValid())
+            delete ui->listWidget->takeItem(itemIndex.row());
+        else
+            loadDataToList();
     });
 
     box->open();
