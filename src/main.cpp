@@ -37,6 +37,10 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setApplicationName("Cryptile");
 
+    QFont font = QApplication::font();
+    font.setPointSize(14);
+    QApplication::setFont(font);
+
     RootView v;
 
 #ifdef _WIN32

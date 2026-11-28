@@ -20,7 +20,7 @@
    <string>Cryptile</string>
   </property>
   <property name="styleSheet">
-   <string notr="true">QPushButton {
+   <string notr="true">QPushButton, QToolButton {
 	border: none;
 	border-radius: 15px;
 	padding: 5px 20px;
@@ -29,16 +29,36 @@
 	background: rgba(150, 150, 150, 40);
 }
 
-QPushButton:hover {
+QPushButton:hover, QToolButton:hover {
 	background: rgba(150, 150, 150, 70);
 }
 
-QPushButton:pressed {
+QPushButton:pressed, QToolButton:pressed {
 	background: rgba(150, 150, 150, 100);
 }
 
-QPushButton:disabled {
+QPushButton:disabled, QToolButton:disabled {
 	background: rgba(150, 150, 150, 20);
+}
+
+QPushButton[iconButton=&quot;true&quot;], QToolButton[iconButton=&quot;true&quot;] {
+	padding: 0px;
+	min-width: 30px;
+	max-width: 30px;
+	min-height: 30px;
+	max-height: 30px;
+	background: transparent;
+	qproperty-iconSize: 20px 20px;
+}
+
+QPushButton[iconButton=&quot;true&quot;]:hover,
+QToolButton[iconButton=&quot;true&quot;]:hover {
+	background: rgba(150, 150, 150, 50);
+}
+
+QPushButton[iconButton=&quot;true&quot;]:pressed,
+QToolButton[iconButton=&quot;true&quot;]:pressed {
+	background: rgba(150, 150, 150, 90);
 }
 
 QLineEdit, QPlainTextEdit {
@@ -53,37 +73,26 @@ QLineEdit {
 	min-width: 50px;
 }
 
-QPushButton[iconButton=&quot;true&quot;] {
+QLineEdit QToolButton {
 	padding: 0px;
-	min-width: 30px;
-	max-width: 30px;
-	min-height: 30px;
-	max-height: 30px;
-	background: transparent;
-	qproperty-iconSize: 20px 20px;
-}
-
-QPushButton[iconButton=&quot;true&quot;]:hover {
-	background: rgba(150, 150, 150, 50);
-}
-
-QPushButton[iconButton=&quot;true&quot;]:pressed {
-	background: rgba(150, 150, 150, 90);
-}
-
-QToolButton {
-	border: none;
-	border-radius: 6px;
+	min-width: 0px;
+	min-height: 0px;
+	border-radius: 8px;
 	background: transparent;
 }
 
-QToolButton:hover {
+QLineEdit QToolButton:hover {
 	background: rgba(150, 150, 150, 50);
 }
 
-QToolButton:pressed {
+QLineEdit QToolButton:pressed {
 	background: rgba(150, 150, 150, 90);
-}</string>
+}
+
+QLineEdit QToolButton:disabled {
+	background: transparent;
+}
+</string>
   </property>
   <widget class="QWidget" name="centralwidget"/>
  </widget>
