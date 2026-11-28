@@ -67,7 +67,7 @@ EditorRow createEditorRow(cryptile_record::Field field, QWidget* parent)
     layout->addWidget(new QLabel(cryptile_tag::tagTitle(field.tag), row));
 
     QWidget* editor = createEditor(field.tag, row);
-    setEditorValue(parent, field.value);
+    setEditorValue(editor, field.value);
     layout->addWidget(editor);
     return {field.tag, row, editor};
 }
