@@ -152,7 +152,7 @@ bool EntryEditorView::loadFields(const cryptile_record::RecordMeta& meta, const 
 
 void EntryEditorView::comboIndexChanged(int index)
 {
-    if (index < 0 || index > SCHEMES_MAX_INDEX)
+    if (index < 0 || index > static_cast<int>(cryptile_tag::SCHEMES_COUNT))
         return;
 
     clear();

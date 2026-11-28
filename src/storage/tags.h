@@ -83,12 +83,13 @@ struct RecordScheme {
     std::span<const TlvTag> tags;
 };
 
-#define SCHEMES_MAX_INDEX 2
 inline constexpr RecordScheme schemes[] = {
     {RecordType::Credentials,    "Credentials",     credentialsTags},
     {RecordType::BankCard,       "Bank Card",       bankCardTags},
     {RecordType::BillingAddress, "Billing Address", billingAddressTags},
 };
+
+inline constexpr auto SCHEMES_COUNT = std::size(schemes);
 
 inline constexpr const RecordScheme* findScheme(RecordType type) {
     for (const RecordScheme& scheme : schemes) {
@@ -130,4 +131,5 @@ inline constexpr const char* tagTitle(TlvTag tag)
         return "";
     }
 }
+
 }
