@@ -6,6 +6,7 @@
 #include "storage/tlv.h"
 
 #include <utility>
+#include <QShortcut>
 
 EntryEditorView::EntryEditorView(QWidget *parent)
     : QWidget(parent)
@@ -106,6 +107,8 @@ void EntryEditorView::init()
     ui->setupUi(this);
 
     ui->backButton->setIcon(QIcon(new ThemedIconEngine("arrow_back")));
+    ui->backButton->setShortcut(QKeySequence(Qt::Key_Escape));
+
     connect(ui->backButton, &QPushButton::clicked, this, &EntryEditorView::entryEditorCloseRequested);
 }
 
