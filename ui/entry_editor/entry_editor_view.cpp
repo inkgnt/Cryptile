@@ -6,7 +6,6 @@
 #include "storage/tlv.h"
 
 #include <utility>
-#include <QShortcut>
 
 EntryEditorView::EntryEditorView(QWidget *parent)
     : QWidget(parent)
