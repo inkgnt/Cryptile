@@ -21,18 +21,18 @@ struct DbRecord {
     SealedSecret sealed;
 };
 
-int createRecordsTable(sqlite3* db);
+int createTable(sqlite3* db);
+int createRecord(sqlite3* db, const DbRecord& record);
 
-int insertRecord(sqlite3* db, const DbRecord& record);
+int updateRecord(sqlite3* db, const DbRecord& record);
+
+int updateLastAccessedAt(sqlite3* db, const std::array<std::uint8_t, UUID_SIZE>& uuid, std::int64_t last_access_at);
+int updateFavorite(sqlite3* db, const std::array<uint8_t, UUID_SIZE>& uuid, bool favorite);
 
 int getRecordMeta(sqlite3* db, const std::array<uint8_t, UUID_SIZE>& uuid, RecordMeta& out);
+int getAllRecordMeta(sqlite3* db, std::vector<RecordMeta>& out);
 int getRecord(sqlite3* db, const std::array<uint8_t, UUID_SIZE>& uuid, DbRecord& out);
-int listRecords(sqlite3* db, std::vector<RecordMeta>& out);
 
-int updateRecord(sqlite3* db, const std::array<uint8_t, UUID_SIZE>& uuid, std::int64_t updated_at,
-                 const std::vector<std::uint8_t>& nonsecret, const SealedSecret& sealed);
-int touchRecord(sqlite3* db, const std::array<uint8_t, UUID_SIZE>& uuid, std::int64_t last_access_at);
-int setFavorite(sqlite3* db, const std::array<uint8_t, UUID_SIZE>& uuid, bool favorite);
 int deleteRecord(sqlite3* db, const std::array<uint8_t, UUID_SIZE>& uuid);
 
 }

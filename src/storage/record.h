@@ -14,7 +14,7 @@ struct RecordMeta {
     cryptile_tag::RecordType type{};
     std::int64_t created_at = 0;
     std::int64_t updated_at = 0;
-    std::int64_t last_access_at = 0;
+    std::int64_t last_accessed_at = 0;
     bool favorite = false;
     std::vector<std::uint8_t> nonsecret;
 };

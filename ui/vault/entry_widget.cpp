@@ -53,7 +53,7 @@ void EntryWidget::setRecord(const cryptile_record::RecordMeta& record)
 
     ui->fieldsLabel->setText(lines.join(u'\n'));
 
-    const auto lastAccess = QDateTime::fromMSecsSinceEpoch(record.last_access_at);
+    const auto lastAccess = QDateTime::fromMSecsSinceEpoch(record.last_accessed_at);
     ui->lastAccessLabel->setText(
         QString("Last accessed %1").arg(locale().toString(lastAccess, QLocale::ShortFormat))
     );
@@ -63,6 +63,7 @@ QString EntryWidget::searchText() const
 {
     return ui->fieldsLabel->text();
 }
+
 
 QToolButton* EntryWidget::favoriteButton() const
 {
