@@ -5,6 +5,7 @@
 
 #include <QWidget>
 #include <QStackedWidget>
+#include <QListWidget>
 
 
 namespace Ui {
@@ -23,6 +24,8 @@ signals:
     void lockRequested();
 
 private slots:
+    void applyFilter(const QString &filter);
+
     void onAddEntryButtonClicked();
     void onDeleteEntryButtonClicked();
     void onImportButtonClicked();
@@ -35,16 +38,19 @@ private slots:
 
     void onEntryEditorUpdateRequested(std::array<std::uint8_t, UUID_SIZE> uuid, cryptile_tag::RecordType type,
                                       std::vector<std::uint8_t> nonsecret, std::vector<std::uint8_t> secret);
+    void onEntryDoubleClicked(QListWidgetItem* item);
 
     void onFavoriteChangeRequested(std::array<std::uint8_t, UUID_SIZE> uuid, bool favorite);
-
-    void applyFilter(const QString &filter);
 
 private:
     Ui::VaultView *ui;
 
-    EntryEditorView *m_entryEditor = nullptr;
+    EntryEditorView* m_entryEditor = nullptr;
     Vault* const m_pvault;
+
+    void insertEntryItem(int row, const cryptile_record::RecordMeta& meta);
+    int findEntryItemIndexByUuid(const std::array<std::uint8_t, UUID_SIZE>& uuid) const;
+    void showEntryEditor(EntryEditorView* editor);
 
     void loadDataToList();
 };

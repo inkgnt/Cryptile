@@ -4,12 +4,12 @@
 
 #include <QString>
 #include <QWidget>
+#include <QToolButton>
+
 
 namespace Ui {
     class EntryWidget;
 }
-
-class QToolButton;
 
 class EntryWidget : public QWidget
 {

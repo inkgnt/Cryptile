@@ -10,9 +10,23 @@
 #include <QMessageBox>
 #include <QPersistentModelIndex>
 
+
 namespace {
     constexpr auto uuidRole = Qt::UserRole;
     constexpr auto nonSensitiveDataRole = Qt::UserRole + 1;
+
+    bool getItemUuid(const QListWidgetItem* item, std::array<std::uint8_t, UUID_SIZE>& uuid)
+    {
+        if (!item)
+            return false;
+
+        const QVariant data = item->data(uuidRole);
+        if (data.metaType() != QMetaType::fromType<std::array<std::uint8_t, UUID_SIZE>>())
+            return false;
+
+        uuid = data.value<std::array<std::uint8_t, UUID_SIZE>>();
+        return true;
+    }
 }
 
 
@@ -44,61 +58,44 @@ VaultView::VaultView(Vault* const p_vault, QWidget *parent)
     connect(ui->exportButton, &QPushButton::clicked, this, &VaultView::onExportButtonClicked);
     connect(ui->settingsButton, &QPushButton::clicked, this, &VaultView::onSettingsButtonClicked);
 
-    connect(ui->listWidget, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item){
-
-        const QVariant data = item->data(uuidRole);
-        if (data.metaType() != QMetaType::fromType<std::array<std::uint8_t, UUID_SIZE>>())
-            return;
-
-        const std::array<std::uint8_t, UUID_SIZE> uuid = data.value<std::array<std::uint8_t, UUID_SIZE>>();
-
-        cryptile_record::RecordMeta meta;
-        std::vector<std::uint8_t> secret;
-
-        int rc = m_pvault->openRecord(uuid, meta, secret);
-
-        if (rc != VAULT_OK) {
-            showMessage(this, QMessageBox::Critical, QString("Can't open this record! Error code: %1").arg(rc));
-            return;
-        }
-
-        m_entryEditor = new class EntryEditorView(meta, secret, this);
-        connect(m_entryEditor, &EntryEditorView::entryEditorCloseRequested, this, &VaultView::onEntryEditorCloseRequested);
-
-        ui->stackedWidget->addWidget(m_entryEditor);
-        ui->stackedWidget->setCurrentWidget(m_entryEditor);
-    });
+    connect(ui->listWidget, &QListWidget::itemDoubleClicked, this, &VaultView::onEntryDoubleClicked);
 
     loadDataToList();
 }
+
 
 VaultView::~VaultView()
 {
     delete ui;
 }
 
+
+void VaultView::applyFilter(const QString &filter)
+{
+    for (int i = 0; i < ui->listWidget->count(); ++i) {
+        QListWidgetItem* item = ui->listWidget->item(i);
+        bool matches = filter.isEmpty() || item->data(nonSensitiveDataRole).toString().contains(filter, Qt::CaseInsensitive);
+        item->setHidden(!matches);
+    }
+}
+
+
 void VaultView::onAddEntryButtonClicked()
 {
-    m_entryEditor = new class EntryEditorView(ui->stackedWidget);
-
-    connect(m_entryEditor, &EntryEditorView::entryEditorCloseRequested, this, &VaultView::onEntryEditorCloseRequested);
-    connect(m_entryEditor, &EntryEditorView::entryEditorCreateRequested, this, &VaultView::onEntryEditorCreateRequested);
-
-    ui->stackedWidget->addWidget(m_entryEditor);
-    ui->stackedWidget->setCurrentWidget(m_entryEditor);
+    showEntryEditor(new EntryEditorView(ui->stackedWidget));
 }
+
 
 void VaultView::onDeleteEntryButtonClicked()
 {
-    QListWidgetItem *selectedItem = ui->listWidget->currentItem();
+    QListWidgetItem* selectedItem = ui->listWidget->currentItem();
     if (!selectedItem)
         return;
 
-    const QVariant data = selectedItem->data(uuidRole);
-    if (data.metaType() != QMetaType::fromType<std::array<std::uint8_t, UUID_SIZE>>())
+    std::array<std::uint8_t, UUID_SIZE> uuid{};
+    if (!getItemUuid(selectedItem, uuid))
         return;
 
-    const std::array<std::uint8_t, UUID_SIZE> uuid = data.value<std::array<std::uint8_t, UUID_SIZE>>();
     const QString text = selectedItem->data(nonSensitiveDataRole).toString();
 
     auto* box = new QMessageBox(QMessageBox::Question, "Delete entry",
@@ -127,20 +124,24 @@ void VaultView::onDeleteEntryButtonClicked()
     box->open();
 }
 
+
 void VaultView::onImportButtonClicked()
 {
     //
 }
+
 
 void VaultView::onExportButtonClicked()
 {
     //
 }
 
+
 void VaultView::onSettingsButtonClicked()
 {
     //
 }
+
 
 void VaultView::onEntryEditorCloseRequested()
 {
@@ -154,77 +155,61 @@ void VaultView::onEntryEditorCloseRequested()
     m_entryEditor = nullptr;
 }
 
+
 void VaultView::onEntryEditorCreateRequested(cryptile_tag::RecordType type,
                                              std::vector<std::uint8_t> nonsecret, std::vector<std::uint8_t> secret)
 {
-    int rc = m_pvault->createRecord(type, nonsecret, secret);
+    cryptile_record::RecordMeta meta;
+
+    int rc = m_pvault->createRecord(type, nonsecret, secret, meta);
     if (rc != VAULT_OK) {
         showMessage(this, QMessageBox::Critical, QString("Can't save the entry (code %1)!").arg(rc));
         return;
     }
 
     onEntryEditorCloseRequested();
-    loadDataToList();
+    insertEntryItem(ui->listWidget->count(), meta);
 }
+
 
 void VaultView::onEntryEditorUpdateRequested(std::array<std::uint8_t, UUID_SIZE> uuid, cryptile_tag::RecordType type,
                                              std::vector<std::uint8_t> nonsecret, std::vector<std::uint8_t> secret)
 {
-    int rc = m_pvault->updateRecord(uuid, type, nonsecret, secret);
+    cryptile_record::RecordMeta meta;
+
+    int rc = m_pvault->updateRecord(uuid, type, nonsecret, secret, meta);
     if (rc != VAULT_OK) {
         showMessage(this, QMessageBox::Critical, QString("Can't update the entry (code %1)!").arg(rc));
         return;
     }
 
     onEntryEditorCloseRequested();
-    loadDataToList();
+
 }
 
-void VaultView::loadDataToList()
-{
-    std::vector<cryptile_record::RecordMeta> records;
-    const int rc = m_pvault->listRecords(records);
+
+void VaultView::onEntryDoubleClicked(QListWidgetItem* item) {
+    std::array<std::uint8_t, UUID_SIZE> uuid{};
+    if (!getItemUuid(item, uuid))
+        return;
+
+    cryptile_record::RecordMeta meta;
+    std::vector<std::uint8_t> secret;
+
+    int rc = m_pvault->getRecord(uuid, meta, secret);
+
     if (rc != VAULT_OK) {
-        showMessage(this, QMessageBox::Warning, QString("Can't load entries (code %1).").arg(rc));
+        showMessage(this, QMessageBox::Critical, QString("Can't open this record! Error code: %1").arg(rc));
         return;
     }
 
-    ui->listWidget->clear();
-
-    for (const auto& record : records) {
-
-        auto* item = new QListWidgetItem(ui->listWidget);
-        auto* widget = new EntryWidget(record);
-
-        connect(widget->favoriteButton(), &QToolButton::clicked, this,
-                [this, uuid = record.uuid](bool favorite) {
-                    onFavoriteChangeRequested(uuid, favorite);
-        });
-
-        item->setData(uuidRole, QVariant::fromValue(record.uuid));
-        item->setData(nonSensitiveDataRole, widget->searchText());
-
-        item->setSizeHint(widget->sizeHint());
-
-        ui->listWidget->setItemWidget(item, widget);
-    }
-
-    if (!ui->searchLine->text().isEmpty())
-        applyFilter(ui->searchLine->text());
+    showEntryEditor(new EntryEditorView(meta, secret, ui->stackedWidget));
 }
 
-void VaultView::applyFilter(const QString &filter)
-{
-    for (int i = 0; i < ui->listWidget->count(); ++i) {
-        QListWidgetItem* item = ui->listWidget->item(i);
-        bool matches = filter.isEmpty() || item->data(nonSensitiveDataRole).toString().contains(filter, Qt::CaseInsensitive);
-        item->setHidden(!matches);
-    }
-}
 
 void VaultView::onFavoriteChangeRequested(std::array<std::uint8_t, UUID_SIZE> uuid, bool favorite)
 {
-    const int rc = m_pvault->setFavorite(uuid, favorite);
+    const int rc = m_pvault->updateFavorite(uuid, favorite);
     if (rc == VAULT_OK)
         return;
 
@@ -232,4 +217,65 @@ void VaultView::onFavoriteChangeRequested(std::array<std::uint8_t, UUID_SIZE> uu
         button->setChecked(!favorite);
 
     showMessage(this, QMessageBox::Warning, QString("Can't update favorite (code %1).").arg(rc));
+}
+
+
+void VaultView::insertEntryItem(int row, const cryptile_record::RecordMeta& meta)
+{
+    auto* item = new QListWidgetItem();
+    auto* widget = new EntryWidget(meta);
+
+    connect(widget->favoriteButton(), &QToolButton::clicked, this,
+            [this, uuid = meta.uuid](bool favorite) { onFavoriteChangeRequested(uuid, favorite); });
+
+    item->setData(uuidRole, QVariant::fromValue(meta.uuid));
+    item->setData(nonSensitiveDataRole, widget->searchText());
+
+    item->setSizeHint(widget->sizeHint());
+
+    ui->listWidget->insertItem(row, item);
+    ui->listWidget->setItemWidget(item, widget);
+}
+
+
+int VaultView::findEntryItemIndexByUuid(const std::array<std::uint8_t, UUID_SIZE>& uuid) const
+{
+    for (int i = 0; i < ui->listWidget->count(); ++i) {
+        std::array<std::uint8_t, UUID_SIZE> cur;
+        if (getItemUuid(ui->listWidget->item(i), cur) && cur == uuid)
+            return i;
+    }
+
+    return -1;
+}
+
+
+void VaultView::showEntryEditor(EntryEditorView* editor) {
+    m_entryEditor = editor;
+
+    connect(m_entryEditor, &EntryEditorView::entryEditorCloseRequested, this, &VaultView::onEntryEditorCloseRequested);
+    connect(m_entryEditor, &EntryEditorView::entryEditorCreateRequested, this, &VaultView::onEntryEditorCreateRequested);
+    connect(m_entryEditor, &EntryEditorView::entryEditorUpdateRequested, this, &VaultView::onEntryEditorUpdateRequested);
+
+    ui->stackedWidget->addWidget(m_entryEditor);
+    ui->stackedWidget->setCurrentWidget(m_entryEditor);
+}
+
+
+void VaultView::loadDataToList()
+{
+    std::vector<cryptile_record::RecordMeta> recordsMeta;
+    const int rc = m_pvault->getAllRecordMeta(recordsMeta);
+    if (rc != VAULT_OK) {
+        showMessage(this, QMessageBox::Warning, QString("Can't load entries (code %1).").arg(rc));
+        return;
+    }
+
+    ui->listWidget->clear();
+
+    for (const auto& recordMeta : recordsMeta)
+        insertEntryItem(ui->listWidget->count(), recordMeta);
+
+    if (!ui->searchLine->text().isEmpty())
+        applyFilter(ui->searchLine->text());
 }
