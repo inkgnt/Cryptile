@@ -36,23 +36,22 @@ public:
     bool isOpen() const { return m_db != nullptr; }
 
     int createRecord(cryptile_tag::RecordType type,
-                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret);
-
-    int getRecordMeta(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_record::RecordMeta& out);
+                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
+                     cryptile_record::RecordMeta& out);
 
     int updateRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_tag::RecordType type,
-                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret);
+                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
+                     cryptile_record::RecordMeta& out);
+    int updateFavorite(const std::array<std::uint8_t, UUID_SIZE>& uuid, bool favorite);
+
+    int getRecordMeta(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_record::RecordMeta& out);
+    int getAllRecordMeta(std::vector<cryptile_record::RecordMeta>& out);
+
+    int getRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid,
+                  cryptile_record::RecordMeta& meta, std::vector<std::uint8_t>& secret);
 
     int deleteRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid);
 
-    int touchRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid);
-
-    int listRecords(std::vector<cryptile_record::RecordMeta>& out);
-
-    int openRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid,
-                   cryptile_record::RecordMeta& meta, std::vector<std::uint8_t>& secret);
-
-    int setFavorite(const std::array<std::uint8_t, UUID_SIZE>& uuid, bool favorite);
 
 private:
     sqlite3* m_db = nullptr;

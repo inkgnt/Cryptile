@@ -17,6 +17,7 @@
 
 #include <openssl/rand.h>
 
+
 namespace {
 
 constexpr int DB_APPLICATION_ID = 0x43525950;
@@ -29,22 +30,34 @@ constexpr std::size_t WRAPPED_KEY_SIZE = GCM_IV_SIZE + AES256_KEY_SIZE + GCM_TAG
 constexpr std::size_t KEK_INFO_SIZE    = sizeof KEK_INFO - 1 + UUID_SIZE;
 constexpr std::size_t SECRET_AAD_SIZE  = sizeof SECRET_AAD - 1 + UUID_SIZE + 1;
 
+
 int dbResult(int rc)
 {
     switch (rc) {
-    case SQLITE_OK:       return VAULT_OK;
-    case SQLITE_NOTFOUND: return VAULT_NOTFOUND;
-    case SQLITE_MISUSE:   return VAULT_MISUSE;
-    default:              return VAULT_DB;
+    case SQLITE_OK:       return VAULT_OK; break;
+    case SQLITE_NOTFOUND: return VAULT_NOTFOUND; break;
+    case SQLITE_MISUSE:   return VAULT_MISUSE; break;
+    default:              return VAULT_DB; break;
     }
 }
+
+
+int cryptoResult(int rc)
+{
+    switch (rc) {
+    case CRYPTO_OK:     return VAULT_OK;
+    case CRYPTO_MISUSE: return VAULT_MISUSE;
+    default:            return VAULT_CRYPTO;
+    }
+}
+
 
 int initDb(sqlite3* db)
 {
     const std::string sql = "PRAGMA application_id = " + std::to_string(DB_APPLICATION_ID) + ";";
     int rc = sqlite3_exec(db, sql.c_str(), nullptr, nullptr, nullptr);
     if (rc == SQLITE_OK)
-        rc = cryptile_database_crud::createRecordsTable(db);
+        rc = cryptile_database_crud::createTable(db);
     return rc;
 }
 
@@ -106,18 +119,18 @@ int packSecret(const std::uint8_t* key, const std::array<std::uint8_t, UUID_SIZE
                const std::vector<std::uint8_t>& plain, SealedSecret& sealed)
 {
     std::unique_ptr<std::uint8_t[]> kek(new std::uint8_t[AES256_KEY_SIZE]);
-    std::unique_ptr<std::uint8_t[]> scek(new std::uint8_t[AES256_KEY_SIZE]);
+    std::unique_ptr<std::uint8_t[]> cek(new std::uint8_t[AES256_KEY_SIZE]);
     std::uint8_t aad[SECRET_AAD_SIZE];
 
-    if (!deriveKek(key, uuid.data(), kek.get()) || RAND_bytes(scek.get(), AES256_KEY_SIZE) != 1)
+    if (!deriveKek(key, uuid.data(), kek.get()) || RAND_bytes(cek.get(), AES256_KEY_SIZE) != 1)
         return CRYPTO_ERROR;
     secretAad(uuid.data(), type, aad);
 
-    int rc = encrypt(kek.get(), uuid.data(), uuid.size(), scek.get(), AES256_KEY_SIZE, sealed.wrapped_scek);
+    int rc = encrypt(kek.get(), uuid.data(), uuid.size(), cek.get(), AES256_KEY_SIZE, sealed.wrapped_scek);
     if (rc != CRYPTO_OK)
         return rc;
 
-    return encrypt(scek.get(), aad, sizeof aad, plain.data(), plain.size(), sealed.ciphertext);
+    return encrypt(cek.get(), aad, sizeof aad, plain.data(), plain.size(), sealed.ciphertext);
 }
 
 int openSecret(const std::uint8_t* key, const std::array<std::uint8_t, UUID_SIZE>& uuid, std::uint8_t type,
@@ -145,15 +158,18 @@ int openSecret(const std::uint8_t* key, const std::array<std::uint8_t, UUID_SIZE
 
 }
 
+
 Vault::~Vault()
 {
     close();
 }
 
+
 bool Vault::isDbExists()
 {
     return QFile::exists(dataPath(DB_FILE_NAME));
 }
+
 
 int Vault::setup(const QString& password)
 {
@@ -187,6 +203,7 @@ int Vault::setup(const QString& password)
     return rc;
 }
 
+
 int Vault::unlock(const QString& password)
 {
     if (m_db || m_key || password.isEmpty())
@@ -209,6 +226,7 @@ int Vault::unlock(const QString& password)
     return rc;
 }
 
+
 void Vault::close()
 {
     if (m_db) {
@@ -220,18 +238,127 @@ void Vault::close()
     m_key = nullptr;
 }
 
-int Vault::setKey(std::uint8_t* key, std::size_t len)
-{
-    if (m_key)
-        qFatal("Vault::setKey: key is already set");
 
-    if (!key || len != AES256_KEY_SIZE)
+int Vault::createRecord(cryptile_tag::RecordType type,
+                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
+                        cryptile_record::RecordMeta& out)
+{
+    if (!m_db)
         return VAULT_MISUSE;
 
-    m_key = new std::uint8_t[AES256_KEY_SIZE];
-    std::memcpy(m_key, key, AES256_KEY_SIZE);
+    cryptile_database_crud::DbRecord record;
+
+    if (RAND_bytes(record.meta.uuid.data(), UUID_SIZE) != 1)
+        return VAULT_CRYPTO;
+
+    record.meta.type = type;
+    record.meta.created_at = record.meta.updated_at = record.meta.last_accessed_at = QDateTime::currentMSecsSinceEpoch();
+    record.meta.nonsecret = nonsecret;
+
+    int rc = cryptoResult(packSecret(m_key, record.meta.uuid, static_cast<std::uint8_t>(type), secret, record.sealed));
+    if (rc != VAULT_OK)
+        return rc;
+
+    rc = dbResult(cryptile_database_crud::createRecord(m_db, record));
+    if (rc == VAULT_OK)
+        out = std::move(record.meta);
+
+    return rc;
+}
+
+
+int Vault::updateRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_tag::RecordType type,
+                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
+                        cryptile_record::RecordMeta& out)
+{
+    if (!m_db)
+        return VAULT_MISUSE;
+
+    cryptile_database_crud::DbRecord record;
+
+    int rc = getRecordMeta(uuid, record.meta);
+    if (rc != VAULT_OK)
+        return rc;
+
+    if (record.meta.type != type)
+        return VAULT_MISUSE;
+
+    record.meta.last_accessed_at = record.meta.updated_at = QDateTime::currentMSecsSinceEpoch();
+    record.meta.nonsecret = nonsecret;
+
+    rc = cryptoResult(packSecret(m_key, uuid, static_cast<std::uint8_t>(type), secret, record.sealed));
+    if (rc != VAULT_OK)
+        return rc;
+
+    rc = dbResult(cryptile_database_crud::updateRecord(m_db, record));
+    if (rc == VAULT_OK)
+        out = std::move(record.meta);
+
+    return rc;
+}
+
+
+int Vault::updateFavorite(const std::array<std::uint8_t, UUID_SIZE>& uuid, bool favorite)
+{
+    if (!m_db)
+        return VAULT_MISUSE;
+
+    return dbResult(cryptile_database_crud::updateFavorite(m_db, uuid, favorite));
+}
+
+
+int Vault::getRecordMeta(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_record::RecordMeta& out)
+{
+    if (!m_db)
+        return VAULT_MISUSE;
+
+    return dbResult(cryptile_database_crud::getRecordMeta(m_db, uuid, out));
+}
+
+
+int Vault::getRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_record::RecordMeta& meta, std::vector<std::uint8_t>& secret)
+{
+    if (!m_db)
+        return VAULT_MISUSE;
+
+    cryptile_database_crud::DbRecord record;
+    int rc = dbResult(cryptile_database_crud::getRecord(m_db, uuid, record));
+    if (rc != VAULT_OK)
+        return rc;
+
+    std::vector<std::uint8_t> plain;
+    rc = cryptoResult(openSecret(m_key, record.meta.uuid, static_cast<std::uint8_t>(record.meta.type),
+                                 record.sealed, plain));
+    if (rc != VAULT_OK)
+        return rc;
+
+    const std::int64_t now = QDateTime::currentMSecsSinceEpoch();
+    if (cryptile_database_crud::updateLastAccessedAt(m_db, uuid, now) == SQLITE_OK)
+        record.meta.last_accessed_at = now;
+
+    meta = std::move(record.meta);
+    secret = std::move(plain);
     return VAULT_OK;
 }
+
+
+int Vault::getAllRecordMeta(std::vector<cryptile_record::RecordMeta>& out)
+{
+    if (!m_db)
+        return VAULT_MISUSE;
+
+    return dbResult(cryptile_database_crud::getAllRecordMeta(m_db, out));
+}
+
+
+int Vault::deleteRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid)
+{
+    if (!m_db)
+        return VAULT_MISUSE;
+
+    return dbResult(cryptile_database_crud::deleteRecord(m_db, uuid));
+}
+
 
 int Vault::open(bool create)
 {
@@ -266,106 +393,17 @@ int Vault::open(bool create)
     m_db = db;
     return VAULT_OK;
 }
-int Vault::createRecord(cryptile_tag::RecordType type,
-                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret)
+
+
+int Vault::setKey(std::uint8_t* key, std::size_t len)
 {
-    if (!m_db)
+    if (m_key)
+        qFatal("Vault::setKey: key is already set");
+
+    if (!key || len != AES256_KEY_SIZE)
         return VAULT_MISUSE;
 
-    cryptile_database_crud::DbRecord record;
-    cryptile_record::RecordMeta& meta = record.meta;
-
-    if (RAND_bytes(meta.uuid.data(), UUID_SIZE) != 1)
-        return VAULT_CRYPTO;
-
-    meta.type = type;
-    meta.created_at = meta.updated_at = meta.last_access_at = QDateTime::currentMSecsSinceEpoch();
-    meta.nonsecret = nonsecret;
-
-    if (packSecret(m_key, meta.uuid, static_cast<std::uint8_t>(type), secret, record.sealed) != CRYPTO_OK)
-        return VAULT_CRYPTO;
-
-    return dbResult(cryptile_database_crud::insertRecord(m_db, record));
-}
-
-int Vault::getRecordMeta(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_record::RecordMeta& out)
-{
-    if (!m_db)
-        return VAULT_MISUSE;
-
-    return dbResult(cryptile_database_crud::getRecordMeta(m_db, uuid, out));
-}
-
-int Vault::updateRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_tag::RecordType type,
-                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret)
-{
-    if (!m_db)
-        return VAULT_MISUSE;
-
-    cryptile_record::RecordMeta meta;
-    int rc = getRecordMeta(uuid, meta);
-    if (rc != VAULT_OK)
-        return rc;
-
-    if (meta.type != type)
-        return VAULT_MISUSE;
-
-    SealedSecret sealed;
-    if (packSecret(m_key, uuid, static_cast<std::uint8_t>(type), secret, sealed) != CRYPTO_OK)
-        return VAULT_CRYPTO;
-
-    return dbResult(cryptile_database_crud::updateRecord(m_db, uuid, QDateTime::currentMSecsSinceEpoch(),
-                                                         nonsecret, sealed));
-}
-
-int Vault::deleteRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid)
-{
-    if (!m_db)
-        return VAULT_MISUSE;
-
-    return dbResult(cryptile_database_crud::deleteRecord(m_db, uuid));
-}
-
-int Vault::touchRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid)
-{
-    if (!m_db)
-        return VAULT_MISUSE;
-
-    return dbResult(cryptile_database_crud::touchRecord(m_db, uuid, QDateTime::currentMSecsSinceEpoch()));
-}
-
-int Vault::listRecords(std::vector<cryptile_record::RecordMeta>& out)
-{
-    if (!m_db)
-        return VAULT_MISUSE;
-
-    return dbResult(cryptile_database_crud::listRecords(m_db, out));
-}
-
-int Vault::openRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_record::RecordMeta& meta, std::vector<std::uint8_t>& secret)
-{
-    if (!m_db)
-        return VAULT_MISUSE;
-
-    cryptile_database_crud::DbRecord found;
-    int rc = dbResult(cryptile_database_crud::getRecord(m_db, uuid, found));
-    if (rc != VAULT_OK)
-        return rc;
-
-    std::vector<std::uint8_t> plain;
-    if (openSecret(m_key, found.meta.uuid, static_cast<std::uint8_t>(found.meta.type),
-                   found.sealed, plain) != CRYPTO_OK)
-        return VAULT_CRYPTO;
-
-    meta = std::move(found.meta);
-    secret = std::move(plain);
+    m_key = new std::uint8_t[AES256_KEY_SIZE];
+    std::memcpy(m_key, key, AES256_KEY_SIZE);
     return VAULT_OK;
-}
-
-int Vault::setFavorite(const std::array<std::uint8_t, UUID_SIZE>& uuid, bool favorite)
-{
-    if (!m_db)
-        return VAULT_MISUSE;
-
-    return dbResult(cryptile_database_crud::setFavorite(m_db, uuid, favorite));
 }
