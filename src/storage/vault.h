@@ -5,6 +5,7 @@
 #include "storage/tags.h"
 
 #include <sqlite3.h>
+#include <QObject>
 #include <QString>
 
 
@@ -18,14 +19,13 @@
 #define VAULT_NOTFOUND      7
 
 
-class Vault
+class Vault : public QObject
 {
+    Q_OBJECT
+
 public:
     Vault() = default;
-    ~Vault();
-
-    Vault(const Vault&) = delete;
-    Vault& operator=(const Vault&) = delete;
+    ~Vault() override;
 
     bool isDbExists();
 
@@ -36,12 +36,10 @@ public:
     bool isOpen() const { return m_db != nullptr; }
 
     int createRecord(cryptile_tag::RecordType type,
-                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
-                     cryptile_record::RecordMeta& out);
+                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret);
 
     int updateRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_tag::RecordType type,
-                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
-                     cryptile_record::RecordMeta& out);
+                     const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret);
     int updateFavorite(const std::array<std::uint8_t, UUID_SIZE>& uuid, bool favorite);
 
     int getRecordMeta(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_record::RecordMeta& out);
@@ -52,6 +50,9 @@ public:
 
     int deleteRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid);
 
+signals:
+    void recordChanged(const cryptile_record::RecordMeta& meta);
+    void recordDeleted(std::array<std::uint8_t, UUID_SIZE> uuid);
 
 private:
     sqlite3* m_db = nullptr;

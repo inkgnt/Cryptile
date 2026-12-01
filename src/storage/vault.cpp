@@ -240,8 +240,7 @@ void Vault::close()
 
 
 int Vault::createRecord(cryptile_tag::RecordType type,
-                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
-                        cryptile_record::RecordMeta& out)
+                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret)
 {
     if (!m_db)
         return VAULT_MISUSE;
@@ -261,15 +260,14 @@ int Vault::createRecord(cryptile_tag::RecordType type,
 
     rc = dbResult(cryptile_database_crud::createRecord(m_db, record));
     if (rc == VAULT_OK)
-        out = std::move(record.meta);
+        emit recordChanged(record.meta);
 
     return rc;
 }
 
 
 int Vault::updateRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_tag::RecordType type,
-                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret,
-                        cryptile_record::RecordMeta& out)
+                        const std::vector<std::uint8_t>& nonsecret, const std::vector<std::uint8_t>& secret)
 {
     if (!m_db)
         return VAULT_MISUSE;
@@ -292,7 +290,7 @@ int Vault::updateRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptil
 
     rc = dbResult(cryptile_database_crud::updateRecord(m_db, record));
     if (rc == VAULT_OK)
-        out = std::move(record.meta);
+        emit recordChanged(record.meta);
 
     return rc;
 }
@@ -303,7 +301,19 @@ int Vault::updateFavorite(const std::array<std::uint8_t, UUID_SIZE>& uuid, bool 
     if (!m_db)
         return VAULT_MISUSE;
 
-    return dbResult(cryptile_database_crud::updateFavorite(m_db, uuid, favorite));
+    cryptile_record::RecordMeta meta;
+    int rc = getRecordMeta(uuid, meta);
+    if (rc != VAULT_OK)
+        return rc;
+
+    rc = dbResult(cryptile_database_crud::updateFavorite(m_db, uuid, favorite));
+    if (rc != VAULT_OK)
+        return rc;
+
+    meta.favorite = favorite;
+    emit recordChanged(meta);
+
+    return rc;
 }
 
 
@@ -333,12 +343,15 @@ int Vault::getRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid, cryptile_r
         return rc;
 
     const std::int64_t now = QDateTime::currentMSecsSinceEpoch();
-    if (cryptile_database_crud::updateLastAccessedAt(m_db, uuid, now) == SQLITE_OK)
+    if (dbResult(cryptile_database_crud::updateLastAccessedAt(m_db, uuid, now)) == VAULT_OK) {
         record.meta.last_accessed_at = now;
+        emit recordChanged(record.meta);
+    }
 
     meta = std::move(record.meta);
     secret = std::move(plain);
-    return VAULT_OK;
+
+    return rc;
 }
 
 
@@ -356,7 +369,11 @@ int Vault::deleteRecord(const std::array<std::uint8_t, UUID_SIZE>& uuid)
     if (!m_db)
         return VAULT_MISUSE;
 
-    return dbResult(cryptile_database_crud::deleteRecord(m_db, uuid));
+    int rc = dbResult(cryptile_database_crud::deleteRecord(m_db, uuid));
+    if (rc == VAULT_OK)
+        emit recordDeleted(uuid);
+
+    return rc;
 }
 
 

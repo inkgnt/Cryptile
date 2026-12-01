@@ -159,32 +159,26 @@ void VaultView::onEntryEditorCloseRequested()
 void VaultView::onEntryEditorCreateRequested(cryptile_tag::RecordType type,
                                              std::vector<std::uint8_t> nonsecret, std::vector<std::uint8_t> secret)
 {
-    cryptile_record::RecordMeta meta;
-
-    int rc = m_pvault->createRecord(type, nonsecret, secret, meta);
+    int rc = m_pvault->createRecord(type, nonsecret, secret);
     if (rc != VAULT_OK) {
         showMessage(this, QMessageBox::Critical, QString("Can't save the entry (code %1)!").arg(rc));
         return;
     }
 
     onEntryEditorCloseRequested();
-    insertEntryItem(ui->listWidget->count(), meta);
 }
 
 
 void VaultView::onEntryEditorUpdateRequested(std::array<std::uint8_t, UUID_SIZE> uuid, cryptile_tag::RecordType type,
                                              std::vector<std::uint8_t> nonsecret, std::vector<std::uint8_t> secret)
 {
-    cryptile_record::RecordMeta meta;
-
-    int rc = m_pvault->updateRecord(uuid, type, nonsecret, secret, meta);
+    int rc = m_pvault->updateRecord(uuid, type, nonsecret, secret);
     if (rc != VAULT_OK) {
         showMessage(this, QMessageBox::Critical, QString("Can't update the entry (code %1)!").arg(rc));
         return;
     }
 
     onEntryEditorCloseRequested();
-
 }
 
 
