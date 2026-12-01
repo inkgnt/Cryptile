@@ -37,8 +37,6 @@ void EntryWidget::setRecord(const cryptile_record::RecordMeta& record)
         lines.append(QString::fromUtf8(scheme->name));
 
     std::vector<cryptile_record::Field> fields;
-    //TODO add validation before writing and after reading
-    // that nonsecret is nonsecret and secret is secret actually
     if (cryptile_record::decodeFields(record.nonsecret, fields) == TLV_OK) {
         for (const auto& field : fields) {
             const char* name = cryptile_tag::tagTitle(field.tag);
