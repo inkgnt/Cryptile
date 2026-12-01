@@ -3,6 +3,7 @@
 #include "entry_editor/entry_editor_view.h"
 #include "storage/vault.h"
 
+#include <QAbstractListModel>
 #include <QWidget>
 #include <QStackedWidget>
 #include <QListWidget>

@@ -24,25 +24,24 @@ find_package(sqlcipher CONFIG REQUIRED)
 # ==========================================================
 set(CORE_SOURCES
     src/common/settings.cpp
-
     src/storage/database_crud.cpp
     src/storage/tlv.cpp
     src/storage/vault.cpp
     src/storage/record_fields.cpp
-
     src/crypto/crypto.cpp
     src/crypto/kdf.cpp
     src/crypto/kdf_params.cpp
 )
 
 set(UI_SOURCES
+    ui/common/widget_utils.cpp
     ui/root/root_view.cpp
     ui/setup/setup_view.cpp
     ui/unlock/unlock_view.cpp
-    ui/vault/vault_view.cpp
     ui/vault/entry_widget.cpp
+    ui/vault/vault_view.cpp
+    ui/vault/vault_model.cpp
     ui/entry_editor/entry_editor_view.cpp
-    ui/common/widget_utils.cpp
 )
 
 # ==========================================================
@@ -106,8 +105,6 @@ if (WIN32)
             /CETCOMPAT
         )
     endif()
-
-
 elseif(UNIX)
     target_compile_options(${PROJECT_NAME} PRIVATE
         -fstack-protector-strong
@@ -120,5 +117,4 @@ elseif(UNIX)
             -Wl,--no-execstack
         )
     endif()
-
 endif()
