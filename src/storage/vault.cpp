@@ -140,20 +140,20 @@ int openSecret(const std::uint8_t* key, const std::array<std::uint8_t, UUID_SIZE
         return CRYPTO_AUTH;
 
     std::unique_ptr<std::uint8_t[]> kek(new std::uint8_t[AES256_KEY_SIZE]);
-    std::unique_ptr<std::uint8_t[]> scek(new std::uint8_t[AES256_KEY_SIZE]);
+    std::unique_ptr<std::uint8_t[]> cek(new std::uint8_t[AES256_KEY_SIZE]);
     std::uint8_t aad[SECRET_AAD_SIZE];
 
     if (!deriveKek(key, uuid.data(), kek.get()))
         return CRYPTO_ERROR;
     secretAad(uuid.data(), type, aad);
 
-    std::size_t scek_len = AES256_KEY_SIZE;
+    std::size_t cek_len = AES256_KEY_SIZE;
     int rc = cryptile_aes::decrypt(kek.get(), AES256_KEY_SIZE, uuid.data(), uuid.size(),
-                                   sealed.wrapped_scek.data(), sealed.wrapped_scek.size(), scek.get(), scek_len);
+                                   sealed.wrapped_scek.data(), sealed.wrapped_scek.size(), cek.get(), cek_len);
     if (rc != CRYPTO_OK)
         return rc;
 
-    return decrypt(scek.get(), aad, sizeof aad, sealed.ciphertext, plain);
+    return decrypt(cek.get(), aad, sizeof aad, sealed.ciphertext, plain);
 }
 
 }
