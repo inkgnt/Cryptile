@@ -40,7 +40,6 @@ set(UI_SOURCES
     ui/unlock/unlock_view.cpp
     ui/vault/entry_widget.cpp
     ui/vault/vault_view.cpp
-    ui/vault/vault_model.cpp
     ui/entry_editor/entry_editor_view.cpp
 )
 
