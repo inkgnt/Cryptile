@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QToolButton>
 
+
 EntryWidget::EntryWidget(const cryptile_record::RecordMeta& record,
                          QWidget* parent)
     : QWidget(parent)
@@ -24,20 +25,22 @@ EntryWidget::EntryWidget(const cryptile_record::RecordMeta& record,
     setRecord(record);
 }
 
+
 EntryWidget::~EntryWidget()
 {
     delete ui;
 }
 
-void EntryWidget::setRecord(const cryptile_record::RecordMeta& record)
+
+void EntryWidget::setRecord(const cryptile_record::RecordMeta& meta)
 {
     QStringList lines;
 
-    if (const auto* scheme = cryptile_tag::findScheme(record.type))
+    if (const auto* scheme = cryptile_tag::findScheme(meta.type))
         lines.append(QString::fromUtf8(scheme->name));
 
     std::vector<cryptile_record::Field> fields;
-    if (cryptile_record::decodeFields(record.nonsecret, fields) == TLV_OK) {
+    if (cryptile_record::decodeFields(meta.nonsecret, fields) == TLV_OK) {
         for (const auto& field : fields) {
             const char* name = cryptile_tag::tagTitle(field.tag);
             if (*name == '\0')
@@ -51,11 +54,14 @@ void EntryWidget::setRecord(const cryptile_record::RecordMeta& record)
 
     ui->fieldsLabel->setText(lines.join(u'\n'));
 
-    const auto lastAccess = QDateTime::fromMSecsSinceEpoch(record.last_accessed_at);
+    const auto lastAccess = QDateTime::fromMSecsSinceEpoch(meta.last_accessed_at);
     ui->lastAccessLabel->setText(
         QString("Last accessed %1").arg(locale().toString(lastAccess, QLocale::ShortFormat))
     );
+
+    ui->favoriteButton->setChecked(meta.favorite);
 }
+
 
 QString EntryWidget::searchText() const
 {
