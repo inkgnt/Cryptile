@@ -43,15 +43,25 @@ private slots:
 
     void onFavoriteChangeRequested(std::array<std::uint8_t, UUID_SIZE> uuid, bool favorite);
 
+    void onRecordChanged(const cryptile_record::RecordMeta& meta);
+    void onRecordDeleted(std::array<std::uint8_t, UUID_SIZE> uuid);
+
 private:
     Ui::VaultView *ui;
 
     EntryEditorView* m_entryEditor = nullptr;
     Vault* const m_pvault;
 
+    std::unordered_map<std::array<std::uint8_t, UUID_SIZE>, QListWidgetItem*,
+                       decltype([](const std::array<std::uint8_t, UUID_SIZE>& uuid){
+                           std::size_t h;
+                           std::memcpy(&h, uuid.data(), sizeof h);
+                           return h;})>
+        m_pitems{};
+
     void insertEntryItem(int row, const cryptile_record::RecordMeta& meta);
-    int findEntryItemIndexByUuid(const std::array<std::uint8_t, UUID_SIZE>& uuid) const;
+
     void showEntryEditor(EntryEditorView* editor);
 
-    void loadDataToList();
+    void resetList();
 };

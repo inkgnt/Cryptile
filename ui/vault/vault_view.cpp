@@ -8,25 +8,40 @@
 #include <QLineEdit>
 #include <QToolButton>
 #include <QMessageBox>
-#include <QPersistentModelIndex>
 
 
 namespace {
-    constexpr auto uuidRole = Qt::UserRole;
-    constexpr auto nonSensitiveDataRole = Qt::UserRole + 1;
+
+    enum Roles : int {
+        UuidRole = Qt::UserRole + 1,
+        LastAccessedAtRole,
+        NonSecretRole,
+        FavoriteRole
+    };
+
 
     bool getItemUuid(const QListWidgetItem* item, std::array<std::uint8_t, UUID_SIZE>& uuid)
     {
         if (!item)
             return false;
 
-        const QVariant data = item->data(uuidRole);
+        const QVariant data = item->data(Roles::UuidRole);
         if (data.metaType() != QMetaType::fromType<std::array<std::uint8_t, UUID_SIZE>>())
             return false;
 
         uuid = data.value<std::array<std::uint8_t, UUID_SIZE>>();
         return true;
     }
+
+
+    void setRoles(QListWidgetItem* item, EntryWidget* widget, const cryptile_record::RecordMeta& meta)
+    {
+        item->setData(Roles::UuidRole, QVariant::fromValue(meta.uuid));
+        item->setData(Roles::LastAccessedAtRole, static_cast<qint64>(meta.last_accessed_at));
+        item->setData(Roles::NonSecretRole, widget->searchText());
+        item->setData(Roles::FavoriteRole, meta.favorite);
+    }
+
 }
 
 
@@ -38,7 +53,7 @@ VaultView::VaultView(Vault* const p_vault, QWidget *parent)
     ui->setupUi(this);
 
     QAction* action = ui->searchLine->addAction(QIcon(new ThemedIconEngine("search")), QLineEdit::LeadingPosition);
-    for (QObject* object : action->associatedObjects()) {
+    for (auto* object : action->associatedObjects()) {
         if (QToolButton* button = qobject_cast<QToolButton*>(object))
             button->setAttribute(Qt::WA_TransparentForMouseEvents);
     }
@@ -60,7 +75,10 @@ VaultView::VaultView(Vault* const p_vault, QWidget *parent)
 
     connect(ui->listWidget, &QListWidget::itemDoubleClicked, this, &VaultView::onEntryDoubleClicked);
 
-    loadDataToList();
+    connect(m_pvault, &Vault::recordChanged, this, &VaultView::onRecordChanged);
+    connect(m_pvault, &Vault::recordDeleted, this, &VaultView::onRecordDeleted);
+
+    resetList();
 }
 
 
@@ -74,7 +92,7 @@ void VaultView::applyFilter(const QString &filter)
 {
     for (int i = 0; i < ui->listWidget->count(); ++i) {
         QListWidgetItem* item = ui->listWidget->item(i);
-        bool matches = filter.isEmpty() || item->data(nonSensitiveDataRole).toString().contains(filter, Qt::CaseInsensitive);
+        bool matches = filter.isEmpty() || item->data(Roles::NonSecretRole).toString().contains(filter, Qt::CaseInsensitive);
         item->setHidden(!matches);
     }
 }
@@ -96,16 +114,14 @@ void VaultView::onDeleteEntryButtonClicked()
     if (!getItemUuid(selectedItem, uuid))
         return;
 
-    const QString text = selectedItem->data(nonSensitiveDataRole).toString();
+    const QString text = selectedItem->data(Roles::NonSecretRole).toString();
 
     auto* box = new QMessageBox(QMessageBox::Question, "Delete entry",
                                 QString("Delete this entry?\n\n%1").arg(text),
                                 QMessageBox::Yes | QMessageBox::No, this);
     box->setAttribute(Qt::WA_DeleteOnClose);
 
-    const QPersistentModelIndex itemIndex(ui->listWidget->model()->index(ui->listWidget->row(selectedItem), 0));
-
-    connect(box, &QMessageBox::finished, this, [this, box, uuid, itemIndex] {
+    connect(box, &QMessageBox::finished, this, [this, box, uuid] {
         if (box->clickedButton() != box->button(QMessageBox::Yes))
             return;
 
@@ -114,11 +130,6 @@ void VaultView::onDeleteEntryButtonClicked()
             showMessage(this, QMessageBox::Critical, QString("Can't delete the entry (code %1)!").arg(rc));
             return;
         }
-
-        if (itemIndex.isValid())
-            delete ui->listWidget->takeItem(itemIndex.row());
-        else
-            loadDataToList();
     });
 
     box->open();
@@ -214,6 +225,38 @@ void VaultView::onFavoriteChangeRequested(std::array<std::uint8_t, UUID_SIZE> uu
 }
 
 
+void VaultView::onRecordChanged(const cryptile_record::RecordMeta& meta)
+{
+    const auto it = m_pitems.find(meta.uuid);
+    if (it == m_pitems.end()) {
+        insertEntryItem(ui->listWidget->count(), meta);
+        applyFilter(ui->searchLine->text());
+        return;
+    }
+
+    auto* item = it->second;
+    auto* widget = qobject_cast<EntryWidget*>(ui->listWidget->itemWidget(item));
+    Q_ASSERT(widget);
+
+    widget->setRecord(meta);
+    setRoles(item, widget, meta);
+    item->setSizeHint(widget->sizeHint());
+
+    applyFilter(ui->searchLine->text());
+}
+
+
+void VaultView::onRecordDeleted(std::array<std::uint8_t, UUID_SIZE> uuid)
+{
+    const auto it = m_pitems.find(uuid);
+    if (it == m_pitems.end())
+        return;
+
+    delete it->second;
+    m_pitems.erase(it);
+}
+
+
 void VaultView::insertEntryItem(int row, const cryptile_record::RecordMeta& meta)
 {
     auto* item = new QListWidgetItem();
@@ -222,25 +265,15 @@ void VaultView::insertEntryItem(int row, const cryptile_record::RecordMeta& meta
     connect(widget->favoriteButton(), &QToolButton::clicked, this,
             [this, uuid = meta.uuid](bool favorite) { onFavoriteChangeRequested(uuid, favorite); });
 
-    item->setData(uuidRole, QVariant::fromValue(meta.uuid));
-    item->setData(nonSensitiveDataRole, widget->searchText());
-
-    item->setSizeHint(widget->sizeHint());
+    setRoles(item, widget, meta);
 
     ui->listWidget->insertItem(row, item);
     ui->listWidget->setItemWidget(item, widget);
-}
 
+    item->setSizeHint(widget->sizeHint());
 
-int VaultView::findEntryItemIndexByUuid(const std::array<std::uint8_t, UUID_SIZE>& uuid) const
-{
-    for (int i = 0; i < ui->listWidget->count(); ++i) {
-        std::array<std::uint8_t, UUID_SIZE> cur;
-        if (getItemUuid(ui->listWidget->item(i), cur) && cur == uuid)
-            return i;
-    }
-
-    return -1;
+    const bool inserted = m_pitems.emplace(meta.uuid, item).second;
+    Q_ASSERT(inserted);
 }
 
 
@@ -256,8 +289,11 @@ void VaultView::showEntryEditor(EntryEditorView* editor) {
 }
 
 
-void VaultView::loadDataToList()
+void VaultView::resetList()
 {
+    ui->listWidget->clear();
+    m_pitems.clear();
+
     std::vector<cryptile_record::RecordMeta> recordsMeta;
     const int rc = m_pvault->getAllRecordMeta(recordsMeta);
     if (rc != VAULT_OK) {
@@ -265,11 +301,6 @@ void VaultView::loadDataToList()
         return;
     }
 
-    ui->listWidget->clear();
-
     for (const auto& recordMeta : recordsMeta)
         insertEntryItem(ui->listWidget->count(), recordMeta);
-
-    if (!ui->searchLine->text().isEmpty())
-        applyFilter(ui->searchLine->text());
 }
