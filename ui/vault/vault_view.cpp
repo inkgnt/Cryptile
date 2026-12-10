@@ -42,6 +42,26 @@ namespace {
         item->setData(Roles::FavoriteRole, meta.favorite);
     }
 
+    class EntryItem final : public QListWidgetItem {
+    public:
+        bool operator <(const QListWidgetItem& other) const override {
+            bool favorite = data(Roles::FavoriteRole).toBool();
+            bool other_favorite = other.data(Roles::FavoriteRole).toBool();
+
+            if (favorite != other_favorite)
+                return favorite;
+
+            qint64 last_accessed_at = data(Roles::LastAccessedAtRole).toLongLong();
+            qint64 other_last_accessed_at = other.data(Roles::LastAccessedAtRole).toLongLong();
+
+            if (last_accessed_at != other_last_accessed_at)
+                return last_accessed_at > other_last_accessed_at;
+
+            return data(Roles::UuidRole).value<std::array<std::uint8_t, UUID_SIZE>>() <
+                   other.data(Roles::UuidRole).value<std::array<std::uint8_t, UUID_SIZE>>();
+        }
+    };
+
 }
 
 
@@ -51,6 +71,7 @@ VaultView::VaultView(Vault* const p_vault, QWidget *parent)
     , m_pvault(p_vault)
 {
     ui->setupUi(this);
+    ui->listWidget->setSortingEnabled(true);
 
     QAction* action = ui->searchLine->addAction(QIcon(new ThemedIconEngine("search")), QLineEdit::LeadingPosition);
     for (auto* object : action->associatedObjects()) {
@@ -91,7 +112,7 @@ VaultView::~VaultView()
 void VaultView::applyFilter(const QString &filter)
 {
     for (int i = 0; i < ui->listWidget->count(); ++i) {
-        QListWidgetItem* item = ui->listWidget->item(i);
+        auto* item = ui->listWidget->item(i);
         bool matches = filter.isEmpty() || item->data(Roles::NonSecretRole).toString().contains(filter, Qt::CaseInsensitive);
         item->setHidden(!matches);
     }
@@ -106,7 +127,7 @@ void VaultView::onAddEntryButtonClicked()
 
 void VaultView::onDeleteEntryButtonClicked()
 {
-    QListWidgetItem* selectedItem = ui->listWidget->currentItem();
+    auto* selectedItem = ui->listWidget->currentItem();
     if (!selectedItem)
         return;
 
@@ -229,7 +250,7 @@ void VaultView::onRecordChanged(const cryptile_record::RecordMeta& meta)
 {
     const auto it = m_pitems.find(meta.uuid);
     if (it == m_pitems.end()) {
-        insertEntryItem(ui->listWidget->count(), meta);
+        insertEntryItem(meta);
         applyFilter(ui->searchLine->text());
         return;
     }
@@ -257,9 +278,9 @@ void VaultView::onRecordDeleted(std::array<std::uint8_t, UUID_SIZE> uuid)
 }
 
 
-void VaultView::insertEntryItem(int row, const cryptile_record::RecordMeta& meta)
+void VaultView::insertEntryItem(const cryptile_record::RecordMeta& meta)
 {
-    auto* item = new QListWidgetItem();
+    auto* item = new EntryItem();
     auto* widget = new EntryWidget(meta);
 
     connect(widget->favoriteButton(), &QToolButton::clicked, this,
@@ -267,7 +288,7 @@ void VaultView::insertEntryItem(int row, const cryptile_record::RecordMeta& meta
 
     setRoles(item, widget, meta);
 
-    ui->listWidget->insertItem(row, item);
+    ui->listWidget->addItem(item);
     ui->listWidget->setItemWidget(item, widget);
 
     item->setSizeHint(widget->sizeHint());
@@ -302,5 +323,5 @@ void VaultView::resetList()
     }
 
     for (const auto& recordMeta : recordsMeta)
-        insertEntryItem(ui->listWidget->count(), recordMeta);
+        insertEntryItem(recordMeta);
 }

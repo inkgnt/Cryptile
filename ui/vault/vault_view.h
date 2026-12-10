@@ -59,7 +59,7 @@ private:
                            return h;})>
         m_pitems{};
 
-    void insertEntryItem(int row, const cryptile_record::RecordMeta& meta);
+    void insertEntryItem(const cryptile_record::RecordMeta& meta);
 
     void showEntryEditor(EntryEditorView* editor);
 
