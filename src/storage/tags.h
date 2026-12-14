@@ -1,12 +1,14 @@
 #pragma once
 
-
 #include <cstdint>
 #include <span>
 
+
 inline constexpr std::uint8_t secretBit = 0x80;
 
+
 namespace cryptile_tag {
+
 
 enum class TlvTag : std::uint8_t {
     //nonsecret
@@ -39,10 +41,13 @@ enum class TlvTag : std::uint8_t {
     extended_secret = 0x7F | secretBit,
 };
 
+
 inline constexpr bool isSecret(TlvTag tag) {
     return (static_cast<std::uint8_t>(tag) & secretBit) != 0;
 }
 
+
+//only user input
 inline constexpr TlvTag credentialsTags[] = {
     TlvTag::title,
     TlvTag::url,
@@ -51,6 +56,7 @@ inline constexpr TlvTag credentialsTags[] = {
     TlvTag::notes,
 };
 
+
 inline constexpr TlvTag bankCardTags[] = {
     TlvTag::title,
     TlvTag::card_number,
@@ -58,6 +64,7 @@ inline constexpr TlvTag bankCardTags[] = {
     TlvTag::cvv,
     TlvTag::cardholder_name,
 };
+
 
 inline constexpr TlvTag billingAddressTags[] = {
     TlvTag::title,
@@ -71,11 +78,13 @@ inline constexpr TlvTag billingAddressTags[] = {
     TlvTag::phone,
 };
 
+
 enum class RecordType : std::uint8_t {
     Credentials = 0x00,
     BankCard = 0x01,
     BillingAddress = 0x02
 };
+
 
 struct RecordScheme {
     RecordType type;
@@ -83,13 +92,16 @@ struct RecordScheme {
     std::span<const TlvTag> tags;
 };
 
+
 inline constexpr RecordScheme schemes[] = {
     {RecordType::Credentials,    "Credentials",     credentialsTags},
     {RecordType::BankCard,       "Bank Card",       bankCardTags},
     {RecordType::BillingAddress, "Billing Address", billingAddressTags},
 };
 
+
 inline constexpr auto SCHEMES_COUNT = std::size(schemes);
+
 
 inline constexpr const RecordScheme* findScheme(RecordType type) {
     for (const RecordScheme& scheme : schemes) {
@@ -99,6 +111,7 @@ inline constexpr const RecordScheme* findScheme(RecordType type) {
     return nullptr;
 }
 
+
 inline constexpr const RecordScheme* findScheme(int type) {
     for (const RecordScheme& scheme : schemes) {
         if (static_cast<int>(scheme.type) == type)
@@ -106,6 +119,7 @@ inline constexpr const RecordScheme* findScheme(int type) {
     }
     return nullptr;
 }
+
 
 inline constexpr const char* tagTitle(TlvTag tag)
 {
@@ -116,6 +130,7 @@ inline constexpr const char* tagTitle(TlvTag tag)
     case TlvTag::password:             return "Password"; break;
     case TlvTag::notes:                return "Notes"; break;
     case TlvTag::card_number:          return "Card number"; break;
+    case TlvTag::last_four_digits:     return "Last four digits"; break;
     case TlvTag::expiration:           return "Expiration date"; break;
     case TlvTag::cvv:                  return "CVV"; break;
     case TlvTag::cardholder_name:      return "Cardholder name"; break;
@@ -131,5 +146,6 @@ inline constexpr const char* tagTitle(TlvTag tag)
         return "";
     }
 }
+
 
 }

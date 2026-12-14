@@ -5,7 +5,9 @@
 #include "storage/record_fields.h"
 #include "storage/tlv.h"
 
+#include <algorithm>
 #include <utility>
+
 
 EntryEditorView::EntryEditorView(QWidget *parent)
     : QWidget(parent)
@@ -72,9 +74,12 @@ int EntryEditorView::encodeFields(std::vector<std::uint8_t>& nonsecret, std::vec
 
     std::vector<cryptile_record::Field> fields;
     fields.reserve(m_editorRows.size());
-    for (auto& editorRow : m_editorRows)
+    for (auto& editorRow : m_editorRows) {
         fields.push_back({editorRow.tag, editorValue(editorRow.editor)});
 
+        if (editorRow.tag == cryptile_tag::TlvTag::card_number)
+            fields.push_back({cryptile_tag::TlvTag::last_four_digits, editorValue(editorRow.editor).right(4)});
+    }
 
     return cryptile_record::encodeFields(fields, nonsecret, secret);
 }
@@ -140,10 +145,18 @@ bool EntryEditorView::loadFields(const cryptile_record::RecordMeta& meta, const 
 
     fields.insert(fields.end(), secret_fields.begin(), secret_fields.end());
 
-    for (const auto& field : fields) {
-        const auto editorRow = createEditorRow(field.tag, ui->scrollAreaWidgetContents);
+    const cryptile_tag::RecordScheme* scheme = cryptile_tag::findScheme(meta.type);
+    if (!scheme)
+        return false;
+
+    for (cryptile_tag::TlvTag tag : scheme->tags) {
+        const auto it = std::find_if(fields.begin(), fields.end(),
+                                     [tag](const cryptile_record::Field& field) { return field.tag == tag; });
+
+        const auto editorRow = createEditorRow(tag, ui->scrollAreaWidgetContents);
         ui->verticalLayout->insertWidget(ui->verticalLayout->count() - 1, editorRow.row);
-        setEditorValue(editorRow.editor, field.value);
+        if (it != fields.end())
+            setEditorValue(editorRow.editor, it->value);
         setEditorReadOnly(editorRow.editor, readOnly);
         m_editorRows.append(editorRow);
     }
