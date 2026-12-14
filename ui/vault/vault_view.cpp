@@ -297,9 +297,9 @@ void VaultView::insertEntryItem(const cryptile_record::RecordMeta& meta)
     connect(widget->favoriteButton(), &QToolButton::clicked, this,
             [this, uuid = meta.uuid](bool favorite) { onFavoriteChangeRequested(uuid, favorite); });
 
-    QToolButton* ellipsis = widget->ellipsisButton();
-    connect(ellipsis, &QToolButton::clicked, this, [this, ellipsis, uuid = meta.uuid] {
-        showEntryMenu(uuid, ellipsis->mapToGlobal(QPoint(0, ellipsis->height())));
+    QToolButton* more = widget->moreButton();
+    connect(more, &QToolButton::clicked, this, [this, more, uuid = meta.uuid] {
+        showEntryMenu(uuid, more->mapToGlobal(QPoint(0, more->height())));
     });
 
     setRoles(item, widget, meta);

@@ -22,6 +22,8 @@ EntryWidget::EntryWidget(const cryptile_record::RecordMeta& record,
     ui->favoriteButton->setIcon(QIcon(new ThemedIconEngine("star", "star_filled")));
     ui->favoriteButton->setChecked(record.favorite);
 
+    ui->moreButton->setIcon(QIcon(new ThemedIconEngine("more")));
+
     setRecord(record);
 }
 
@@ -75,7 +77,7 @@ QToolButton* EntryWidget::favoriteButton() const
 }
 
 
-QToolButton* EntryWidget::ellipsisButton() const
+QToolButton* EntryWidget::moreButton() const
 {
-    return ui->ellipsisButton;
+    return ui->moreButton;
 }
