@@ -73,3 +73,9 @@ QToolButton* EntryWidget::favoriteButton() const
 {
     return ui->favoriteButton;
 }
+
+
+QToolButton* EntryWidget::ellipsisButton() const
+{
+    return ui->ellipsisButton;
+}

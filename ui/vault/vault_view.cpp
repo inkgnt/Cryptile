@@ -8,7 +8,7 @@
 #include <QLineEdit>
 #include <QToolButton>
 #include <QMessageBox>
-
+#include <QMenu>
 
 namespace {
 
@@ -61,7 +61,6 @@ namespace {
                    other.data(Roles::UuidRole).value<std::array<std::uint8_t, UUID_SIZE>>();
         }
     };
-
 }
 
 
@@ -72,6 +71,13 @@ VaultView::VaultView(Vault* const p_vault, QWidget *parent)
 {
     ui->setupUi(this);
     ui->listWidget->setSortingEnabled(true);
+    ui->listWidget->setContextMenuPolicy(Qt::CustomContextMenu);
+
+    connect(ui->listWidget, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        std::array<std::uint8_t, UUID_SIZE> uuid{};
+        if (getItemUuid(ui->listWidget->itemAt(pos), uuid))
+            showEntryMenu(uuid, ui->listWidget->viewport()->mapToGlobal(pos));
+    });
 
     QAction* action = ui->searchLine->addAction(QIcon(new ThemedIconEngine("search")), QLineEdit::LeadingPosition);
     for (auto* object : action->associatedObjects()) {
@@ -127,15 +133,19 @@ void VaultView::onAddEntryButtonClicked()
 
 void VaultView::onDeleteEntryButtonClicked()
 {
-    auto* selectedItem = ui->listWidget->currentItem();
-    if (!selectedItem)
-        return;
-
     std::array<std::uint8_t, UUID_SIZE> uuid{};
-    if (!getItemUuid(selectedItem, uuid))
+    if (getItemUuid(ui->listWidget->currentItem(), uuid))
+        deleteEntry(uuid);
+}
+
+
+void VaultView::deleteEntry(const std::array<std::uint8_t, UUID_SIZE>& uuid)
+{
+    const auto it = m_pitems.find(uuid);
+    if (it == m_pitems.end())
         return;
 
-    const QString text = selectedItem->data(Roles::NonSecretRole).toString();
+    const QString text = it->second->data(Roles::NonSecretRole).toString();
 
     auto* box = new QMessageBox(QMessageBox::Question, "Delete entry",
                                 QString("Delete this entry?\n\n%1").arg(text),
@@ -214,7 +224,8 @@ void VaultView::onEntryEditorUpdateRequested(std::array<std::uint8_t, UUID_SIZE>
 }
 
 
-void VaultView::onEntryDoubleClicked(QListWidgetItem* item) {
+void VaultView::onEntryDoubleClicked(QListWidgetItem* item)
+{
     std::array<std::uint8_t, UUID_SIZE> uuid{};
     if (!getItemUuid(item, uuid))
         return;
@@ -286,6 +297,11 @@ void VaultView::insertEntryItem(const cryptile_record::RecordMeta& meta)
     connect(widget->favoriteButton(), &QToolButton::clicked, this,
             [this, uuid = meta.uuid](bool favorite) { onFavoriteChangeRequested(uuid, favorite); });
 
+    QToolButton* ellipsis = widget->ellipsisButton();
+    connect(ellipsis, &QToolButton::clicked, this, [this, ellipsis, uuid = meta.uuid] {
+        showEntryMenu(uuid, ellipsis->mapToGlobal(QPoint(0, ellipsis->height())));
+    });
+
     setRoles(item, widget, meta);
 
     ui->listWidget->addItem(item);
@@ -307,6 +323,42 @@ void VaultView::showEntryEditor(EntryEditorView* editor) {
 
     ui->stackedWidget->addWidget(m_entryEditor);
     ui->stackedWidget->setCurrentWidget(m_entryEditor);
+}
+
+
+void VaultView::showEntryMenu(const std::array<std::uint8_t, UUID_SIZE>& uuid, const QPoint& globalPos)
+{
+    const auto it = m_pitems.find(uuid);
+    if (it == m_pitems.end())
+        return;
+
+    QMenu menu(this);
+    menu.setProperty("roundedMenu", true);
+    menu.setWindowFlags(menu.windowFlags() | Qt::FramelessWindowHint);
+    menu.setAttribute(Qt::WA_TranslucentBackground);
+
+    QAction* edit = menu.addAction("Edit");
+    QAction* remove = menu.addAction("Delete");
+
+    QAction* chosen = menu.exec(globalPos);
+
+    if (!chosen)
+        return;
+
+    if (chosen == edit) {
+        cryptile_record::RecordMeta meta{};
+        std::vector<std::uint8_t> secret{};
+
+        const int rc = m_pvault->getRecord(uuid, meta, secret);
+        if (rc != VAULT_OK) {
+            showMessage(this, QMessageBox::Warning, QString("Can't load entry (code %1).").arg(rc));
+            return;
+        }
+
+        showEntryEditor(new EntryEditorView(uuid, meta, secret, ui->stackedWidget));
+    }
+    else if (chosen == remove)
+        deleteEntry(uuid);
 }
 
 

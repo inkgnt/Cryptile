@@ -62,6 +62,9 @@ private:
     void insertEntryItem(const cryptile_record::RecordMeta& meta);
 
     void showEntryEditor(EntryEditorView* editor);
+    void showEntryMenu(const std::array<std::uint8_t, UUID_SIZE>& uuid, const QPoint& globalPos);
+
+    void deleteEntry(const std::array<std::uint8_t, UUID_SIZE>& uuid);
 
     void resetList();
 };

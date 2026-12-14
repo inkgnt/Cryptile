@@ -25,6 +25,7 @@ public:
     QString searchText() const;
 
     QToolButton* favoriteButton() const;
+    QToolButton* ellipsisButton() const;
 
 private:
     Ui::EntryWidget* ui;
