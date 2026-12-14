@@ -19,6 +19,4 @@ int encodeFields(const std::vector<Field>& fields, std::vector<std::uint8_t>& no
 
 int decodeFields(const std::vector<std::uint8_t>& buf, std::vector<Field>& out);
 
-QByteArray fieldValue(const std::vector<Field>& fields, cryptile_tag::TlvTag tag);
-
 }

@@ -67,13 +67,4 @@ int decodeFields(const std::vector<std::uint8_t>& buf, std::vector<Field>& out)
     return TLV_OK;
 }
 
-QByteArray fieldValue(const std::vector<Field>& fields, cryptile_tag::TlvTag tag)
-{
-    for (const auto& field : fields) {
-        if (field.tag == tag)
-            return field.value;
-    }
-    return {};
-}
-
 }
