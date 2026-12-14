@@ -92,6 +92,48 @@ QLineEdit QToolButton:pressed {
 QLineEdit QToolButton:disabled {
 	background: transparent;
 }
+
+QMenu[roundedMenu=&quot;true&quot;] {
+	background: palette(window);
+	border: 1px solid rgba(150, 150, 150, 60);
+	border-radius: 20px;
+	padding: 5px;
+}
+
+QMenu[roundedMenu=&quot;true&quot;]::item {
+	padding: 5px 20px;
+	min-height: 20px;
+	border-radius: 15px;
+}
+
+QMenu[roundedMenu=&quot;true&quot;]::item:selected {
+	background: rgba(150, 150, 150, 70);
+}
+
+QMenu[roundedMenu=&quot;true&quot;]::separator {
+	height: 1px;
+	background: rgba(150, 150, 150, 60);
+	margin: 4px 12px;
+}
+
+QListWidget {
+	border: 1px solid rgba(150, 150, 150, 60);
+	border-radius: 15px;
+	padding: 5px;
+}
+
+QListWidget::item {
+	border: none;
+	border-radius: 10px;
+}
+
+QListWidget::item:selected {
+	background: rgb(46, 160, 90);
+}
+
+* {
+	selection-background-color: rgb(46, 160, 90);
+}
 </string>
   </property>
   <widget class="QWidget" name="centralwidget"/>
